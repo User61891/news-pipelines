@@ -491,9 +491,9 @@ MYSQL_TABLE=rss_news
 uv run python run_spider.py --spider example
 ```
 
-### 6.8 Kafka → MySQL 消费
+### 6.8 Kafka → PostgreSQL 消费
 
-把 Kafka topic 中的新闻消息消费并 upsert 到 MySQL `rss_news` 表（与 spider 共用同一套入库/去重逻辑，主键仍是 `url_hash`）。
+把 Kafka topic 中的新闻消息消费并 upsert 到 PostgreSQL 的 `news_articles` 表（外部 `pipesight` 库，主键是唯一索引 `md5(url)`；表由外部系统维护，本项目不建表）。
 
 1. 修改 `.env`。
 
@@ -502,11 +502,17 @@ KAFKA_BOOTSTRAP_SERVERS=172.16.4.182:9092
 KAFKA_TOPIC=news_pipeline
 KAFKA_GROUP_ID=news-pipelines-rss-consumer
 KAFKA_AUTO_OFFSET_RESET=earliest
+
+PG_ENABLED=1
+PG_HOST=127.0.0.1
+PG_PORT=5432
+PG_DATABASE=pipesight
+PG_USER=postgres
+PG_PASSWORD=your_password
+PG_TABLE=news_articles
 ```
 
-同时保持 `MYSQL_ENABLED=1` 并配置好 MySQL 连接。
-
-2. 先 dry-run 预览映射结果（不写 MySQL、不提交 offset）。
+2. 先 dry-run 预览映射结果（不写 PostgreSQL、不提交 offset）。
 
 ```bash
 uv run python tools/kafka_consume.py --dry-run --max-messages 5
@@ -525,7 +531,7 @@ uv run python tools/kafka_consume.py --max-messages 1000
 uv run python tools/kafka_consume.py --ensure-topic --topic news_pipeline
 ```
 
-消息按 JSON 解析，`ctime`（Unix 秒）会自动转换为 `publish_time`（`DATETIME(3)`），其余字段（`title`/`url`/`content`/`content_md`/`author`/`domain`/`image_url`/`site_name` 等）沿用 MySQL 管线的清洗与 hash 规则。offset 只在对应批次成功落库后提交，崩溃重跑不会丢数据（at-least-once）。
+消息按 JSON 解析，必填字段为 `title`、`url`、`content_md`、`content`、`site_name` 和 `ctime`（Unix 秒，自动转为 UTC `published_at` timestamptz），缺任一个整条消息跳过；可选字段 `author`、`domain` 沿用对应映射，`source_id` 由 `site_name`/`domain` 在 `data_sources` 表匹配或自动注册。offset 只在对应批次成功落库后提交，崩溃重跑不会丢数据（at-least-once）。
 
 ### 6.9 常见问题
 

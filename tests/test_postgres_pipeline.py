@@ -36,13 +36,15 @@ class NewsArticlesPipelineTests(unittest.TestCase):
         self.assertIsNone(NewsArticlesPipeline.unix_seconds_to_datetime(-1))
         self.assertIsNone(NewsArticlesPipeline.unix_seconds_to_datetime("not-a-number"))
 
-    def test_map_message_maps_fields_and_falls_back_to_content_md(self):
+    def test_map_message_maps_fields(self):
         row = NewsArticlesPipeline.map_message(
             {
                 "title": " 标题 ",
                 "url": "https://example.com/a",
-                "content_md": "正文摘要",
+                "content_md": "**正文**",
+                "content": "正文",
                 "ctime": 1793081280,
+                "site_name": "测试站点",
                 "author": "作者",
             }
         )
@@ -50,15 +52,35 @@ class NewsArticlesPipelineTests(unittest.TestCase):
         self.assertEqual("标题", row["title"])
         self.assertEqual("https://example.com/a", row["url"])
         self.assertEqual("作者", row["author"])
-        self.assertEqual("正文摘要", row["content"])
+        self.assertEqual("正文", row["content"])
         self.assertEqual(1793081280, int(row["published_at"].timestamp()))
         self.assertIsNone(row["content_zh"])
         self.assertIsNone(row["category_id"])
         self.assertFalse(row["is_pushed"])
 
-    def test_map_message_returns_none_without_title_or_url(self):
-        self.assertIsNone(NewsArticlesPipeline.map_message({"url": "https://example.com/a"}))
-        self.assertIsNone(NewsArticlesPipeline.map_message({"title": "t"}))
+    def test_map_message_returns_none_when_required_field_missing(self):
+        base = {
+            "title": "标题",
+            "url": "https://example.com/a",
+            "content_md": "**正文**",
+            "content": "正文",
+            "ctime": 1793081280,
+            "site_name": "测试站点",
+        }
+
+        for field in ("title", "url", "content_md", "content", "site_name"):
+            self.assertIsNone(NewsArticlesPipeline.map_message({**base, field: ""}))
+            self.assertIsNone(
+                NewsArticlesPipeline.map_message({k: v for k, v in base.items() if k != field})
+            )
+
+        # ctime 非法（<=0 / 非数字）也视为缺失
+        self.assertIsNone(NewsArticlesPipeline.map_message({**base, "ctime": 0}))
+        self.assertIsNone(NewsArticlesPipeline.map_message({**base, "ctime": -1}))
+        self.assertIsNone(NewsArticlesPipeline.map_message({**base, "ctime": "not-a-number"}))
+        self.assertIsNone(
+            NewsArticlesPipeline.map_message({k: v for k, v in base.items() if k != "ctime"})
+        )
 
     def test_connection_kwargs_use_dbname(self):
         pipeline = NewsArticlesPipeline(

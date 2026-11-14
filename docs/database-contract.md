@@ -51,7 +51,7 @@ Kafka → 数据库消费链路（`tools/kafka_consume.py`）写入外部的 `pi
 
 `news_articles` 关键字段与映射：
 
-必填消息字段：`title`、`url`、`content_md`——缺任一个整条消息跳过（记 `missing_title_or_url`）。其余字段可选，多余字段忽略。
+必填消息字段：`title`、`url`、`content_md`、`content`、`site_name` 和有效的 `ctime`（Unix 秒，>0）——缺任一个整条消息跳过（记 `missing_required_field`）。其余字段可选，多余字段忽略。
 
 | 目标字段 | 类型 / 约束 | Kafka 消息来源 |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ Kafka → 数据库消费链路（`tools/kafka_consume.py`）写入外部的 `pi
 | `url` | text NOT NULL，唯一索引 `md5(url)` | `url` |
 | `author` | text | `author` |
 | `published_at` | timestamptz | `ctime`（Unix 秒 → UTC） |
-| `content` | text | `content`（缺省回退必填的 `content_md`） |
+| `content` | text | `content`（必填） |
 | `content_zh` | text | 暂不写（NULL） |
 | `category_id` | bigint，FK → `categories(id)` | 暂不写（NULL） |
 | `is_pushed` | boolean NOT NULL，默认 false | 固定 false |

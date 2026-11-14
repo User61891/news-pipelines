@@ -79,16 +79,23 @@ class KafkaNewsConsumerTests(unittest.TestCase):
 
         pipeline.close_spider()
 
-    def test_map_message_requires_content_md(self):
-        base = {"title": "标题", "url": "https://example.com/a"}
+    def test_map_message_requires_content_and_content_md(self):
+        base = {
+            "title": "标题",
+            "url": "https://example.com/a",
+            "content_md": "**正文**",
+            "content": "正文",
+            "ctime": 1793081280,
+            "site_name": "测试站点",
+        }
 
-        # 缺 content_md 直接跳过（即使有纯文本 content）
-        self.assertIsNone(NewsArticlesPipeline.map_message({**base, "content": "正文"}))
+        self.assertIsNotNone(NewsArticlesPipeline.map_message(base))
 
-        # 有 content_md 即可映射；纯文本 content 缺省时回退 content_md
-        row = NewsArticlesPipeline.map_message({**base, "content_md": "**正文**"})
-        self.assertIsNotNone(row)
-        self.assertEqual("**正文**", row["content"])
+        # content 不再回退 content_md，缺 content 直接跳过
+        self.assertIsNone(NewsArticlesPipeline.map_message({**base, "content": ""}))
+        self.assertIsNone(
+            NewsArticlesPipeline.map_message({k: v for k, v in base.items() if k != "content"})
+        )
 
 
 if __name__ == "__main__":

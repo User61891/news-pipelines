@@ -725,18 +725,27 @@ class NewsArticlesPipeline(_BaseItemPipeline):
 
     @classmethod
     def map_message(cls, raw):
-        """Map a Kafka JSON message to a ``news_articles`` row (without ``source_id``)."""
+        """Map a Kafka JSON message to a ``news_articles`` row (without ``source_id``).
+
+        Required fields: ``title``, ``url``, ``content_md``, ``content``,
+        ``site_name`` and a valid positive Unix-seconds ``ctime``. A message
+        missing any of them is skipped.
+        """
         title = _text(raw.get("title"))
         url = _text(raw.get("url"))
         content_md = _text(raw.get("content_md"))
-        if not title or not url or not content_md:
+        content = _text(raw.get("content"))
+        site_name = _text(raw.get("site_name"))
+        if not title or not url or not content_md or not content or not site_name:
             return None
-        content = _text(raw.get("content")) or content_md
+        published_at = cls.unix_seconds_to_datetime(raw.get("ctime"))
+        if published_at is None:
+            return None
         return {
             "title": title,
             "url": url,
             "author": _text(raw.get("author")) or None,
-            "published_at": cls.unix_seconds_to_datetime(raw.get("ctime")),
+            "published_at": published_at,
             "content": content,
             "content_zh": None,
             "category_id": None,

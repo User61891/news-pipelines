@@ -11,14 +11,14 @@ Expected message shape (JSON object)::
     {
         "title": str,           # 必填
         "url": str,             # 必填
-        "content_md": str,      # 必填（Markdown 正文）；content 为空时也用它兜底
-        "content": str,         # 可选，纯文本；缺省回退 content_md
-        "ctime": int,           # Unix seconds; mapped to published_at (timestamptz)
+        "content_md": str,      # 必填（Markdown 正文）
+        "content": str,         # 必填（纯文本正文）
+        "ctime": int,           # 必填（Unix 秒）；mapped to published_at (timestamptz)
+        "site_name": str,       # 必填
         "author": str,
         "domain": str | None,
         "domain_id": str | int | None,
         "image_url": str,
-        "site_name": str,
         # ... extra fields are ignored
     }
 """
@@ -134,7 +134,7 @@ class KafkaNewsConsumer:
                         if row is None:
                             self.skipped += 1
                             self.logger.warning(
-                                "KAFKA_SKIP_EMPTY topic=%s partition=%s offset=%s reason=missing_title_or_url",
+                                "KAFKA_SKIP_EMPTY topic=%s partition=%s offset=%s reason=missing_required_field",
                                 message.topic,
                                 message.partition,
                                 message.offset,
