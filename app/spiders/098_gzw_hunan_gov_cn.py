@@ -184,6 +184,37 @@ def _canonicalize(url):
     )
 
 
+_SYNCED_SECTION_URLS = [
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/index.html',
+    'http://gzw.hunan.gov.cn/gzw/hdjl_71602/index.html',
+    'http://gzw.hunan.gov.cn/gzw/gzjg/gzyw/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/zn/index.html',
+    'http://gzw.hunan.gov.cn//xxgk_71571/ml/',
+    'http://gzw.hunan.gov.cn/',
+    'http://gzw.hunan.gov.cn/gzw/gzjg/toutiao/index.html',
+    'http://gzw.hunan.gov.cn/gzw/gzjg/gnyw/index.html',
+    'http://gzw.hunan.gov.cn/gzw/gzjg/szxqgz/index.html',
+    'http://gzw.hunan.gov.cn/gzw/gzjg/gqdt/index.html',
+    'http://gzw.hunan.gov.cn/gzw/gzjg/ddjs/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/tzgg/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/zcfg/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/zcjd/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/ghjh/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/rsxx/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/czxx/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/c102959/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/zdly/gyqycwxx/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/gzjb/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/yygl/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/jytabl/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/nb/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/ztzl/24837/52331/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/ztzl/djzl/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/ztzl/yasf/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/ztzl/shxytxjs/index.html',
+    'http://gzw.hunan.gov.cn/gzw/xxgk_71571/ztzl/qtlm/qtlm1/index.html',
+]
+
 class XPathGzwHunanGovCnSpider(scrapy.Spider):
     name = '098_gzw_hunan_gov_cn'
     site_id = 'gzw.hunan.gov.cn'
@@ -212,6 +243,9 @@ class XPathGzwHunanGovCnSpider(scrapy.Spider):
         'https://gzw.hunan.gov.cn/gzw/xxgk_71571/zdly/gyqycwxx/index.html',  # 国有企业财务信息
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['hunan.gov.cn', '*.hunan.gov.cn'],
@@ -459,6 +493,26 @@ class XPathGzwHunanGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     def _is_article(self, url):

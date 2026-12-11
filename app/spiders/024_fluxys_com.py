@@ -156,7 +156,7 @@ def _date_from_url(url):
 class FluxysComSpider(scrapy.Spider):
     name = '024_fluxys_com'
     site_id = 'fluxys.com'
-    site_name = 'Fluxys Belgium SA'
+    site_name = '弗卢克西斯'
     site_type = 'pipe'
     language = 'en'
     source_title = 'Fluxys Belgium SA'
@@ -165,7 +165,31 @@ class FluxysComSpider(scrapy.Spider):
     source_site = 'https://www.fluxys.com/en'
     allowed_domains = ['fluxys.com']
     entry_url = 'https://www.fluxys.com/en'
-    section_urls = ['https://www.fluxys.com/sitemap.xml']
+    section_urls = [
+        'https://www.fluxys.com/en/projects',
+        'https://www.fluxys.com/en/news-press',
+        'https://www.fluxys.com/en/co2',
+        'https://www.fluxys.com/en/natural-gas-and-biomethane',
+        'https://www.fluxys.com/en/press-releases/',
+        'https://www.fluxys.com/en/news/fluxys-hydrogen/',
+        'https://www.fluxys.com/en/news/fluxys-lng/',
+        'https://www.fluxys.com/en/news/fluxys-belgium/',
+        'https://www.fluxys.com/en/news/fluxys-deutschland/',
+        'https://www.fluxys.com/en/news/fluxys-group/',
+        'https://www.fluxys.com/en/news/fluxswiss/',
+        'https://www.fluxys.com/en/news/interconnector/',
+        'https://www.fluxys.com/en/news/dunkerque-lng/',
+        'https://www.fluxys.com/en/news/cross-site-news/',
+        'https://www.fluxys.com/en/news/',
+        'https://www.fluxys.com/en/natural-gas-and-biomethane/empowering-you/customer-interactions/consultations-in-belgium---transmission',
+        'https://www.fluxys.com/en/natural-gas-and-biomethane/empowering-you/customer-interactions/consultations-in-belgium---storage',
+        'https://www.fluxys.com/en/natural-gas-and-biomethane/empowering-you/customer-interactions/consultations---zeebrugge-lng',
+        'https://www.fluxys.com/en/natural-gas-and-biomethane/empowering-you/customer-interactions/consultations-in-the-uk',
+        'https://www.fluxys.com/en/co2/empowering-you/customer-interactions/archive-customer-interactions',
+        'https://www.fluxys.com/en/co2/empowering-you/customer-interactions',
+        'https://www.fluxys.com/en/hydrogen/empowering-you/customer-interactions/archive-customer-interactions',
+        'https://www.fluxys.com/en/news/fluxys-tenp/',
+    ]
     start_urls = ['https://www.fluxys.com/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -210,14 +234,15 @@ class FluxysComSpider(scrapy.Spider):
                 if sub:
                     yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for loc in selector.xpath("//*[local-name()='url']/*[local-name()='loc']/text()").getall():
-            url = loc.strip()
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
             if not url or url in self._seen:
                 continue
             self._seen.add(url)
             if self._excluded(url) or not self._is_detail(url):
                 continue
-            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url})
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
 
     def _excluded(self, url):
         return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
@@ -239,6 +264,8 @@ class FluxysComSpider(scrapy.Spider):
         content_md = html_to_markdown(content_html, url)
         images = html_images(content_html, url)
         date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
         section = self._section_for(url)
         yield {
             "title": title[:300],

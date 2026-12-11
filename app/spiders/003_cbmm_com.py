@@ -43,7 +43,9 @@ _DATE_TEXT_RE = re.compile(
     r"\d{1,2}(?:st|nd|rd|th)?,?\s+20\d{2}|"
     r"\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|"
     r"October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
-    r"[a-z]*\.?\s+20\d{2}|20\d{2}[-/.]\d{1,2}[-/.]\d{1,2})"
+    r"[a-z]*\.?\s+20\d{2}|20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}|"
+    r"\d{1,2}\s+de\s+(?:janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|"
+    r"setembro|outubro|novembro|dezembro)\s+de\s+20\d{2})"
 )
 _DATE_FORMATS = (
     "%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d",
@@ -109,6 +111,15 @@ def _parse_date_text(raw):
         return ""
     text = re.sub(r"\b(st|nd|rd|th)\b", "", text, flags=re.I)
     text = re.sub(r"([A-Za-z]{3,9})\.", r"\1", text)
+    # 葡萄牙语日期：29 de setembro de 2020
+    m = re.match(r"(\d{1,2})\s+de\s+([A-Za-zçãéíóúõ]+)\s+de\s+(\d{4})", text, re.I)
+    if m:
+        pt = {'janeiro': 1, 'fevereiro': 2, 'março': 3, 'marco': 3, 'abril': 4,
+              'maio': 5, 'junho': 6, 'julho': 7, 'agosto': 8, 'setembro': 9,
+              'outubro': 10, 'novembro': 11, 'dezembro': 12}
+        mo = pt.get(m.group(2).lower())
+        if mo:
+            return f"{m.group(3)}-{mo:02d}-{int(m.group(1)):02d}"
     for fmt in _DATE_FORMATS:
         try:
             return datetime.strptime(text, fmt).strftime("%Y-%m-%d")
@@ -156,7 +167,7 @@ def _date_from_url(url):
 class CbmmComSpider(scrapy.Spider):
     name = '003_cbmm_com'
     site_id = 'cbmm.com'
-    site_name = 'CBMM Technology Suisse SA'
+    site_name = 'CBMM铌业'
     site_type = 'tech'
     language = 'en'
     source_title = 'CBMM Technology Suisse SA'
@@ -165,7 +176,18 @@ class CbmmComSpider(scrapy.Spider):
     source_site = 'https://cbmm.com/'
     allowed_domains = ['cbmm.com']
     entry_url = 'https://cbmm.com/'
-    section_urls = ['https://cbmm.com/sitemap.xml']
+    section_urls = [
+        'https://cbmm.com/en/operations',
+        'https://cbmm.com/en/sustainabilitty',
+        'https://cbmm.com/en/niobium',
+        'https://cbmm.com/en/sds',
+        'https://cbmm.com/noticias/',
+        'https://cbmm.com/releases/',
+        'https://cbmm.com/midias/',
+        'https://cbmm.com/media-center/',
+        'https://www.cbmm.com/pt/midias/noticias',
+        'https://www.cbmm.com/pt/midias/releases',
+    ]
     start_urls = ['https://cbmm.com/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -210,14 +232,15 @@ class CbmmComSpider(scrapy.Spider):
                 if sub:
                     yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for loc in selector.xpath("//*[local-name()='url']/*[local-name()='loc']/text()").getall():
-            url = loc.strip()
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
             if not url or url in self._seen:
                 continue
             self._seen.add(url)
             if self._excluded(url) or not self._is_detail(url):
                 continue
-            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url})
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
 
     def _excluded(self, url):
         return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
@@ -239,6 +262,8 @@ class CbmmComSpider(scrapy.Spider):
         content_md = html_to_markdown(content_html, url)
         images = html_images(content_html, url)
         date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
         section = self._section_for(url)
         yield {
             "title": title[:300],
@@ -286,6 +311,13 @@ class CbmmComSpider(scrapy.Spider):
         for xp in list(_DATE_XPATHS) + list(_GENERIC_DATE_XPATHS):
             for value in selector.xpath(xp).getall():
                 parsed = _date_from(value)
+                if parsed:
+                    return parsed
+        # JSON-LD datePublished 兜底（head 里的 <script type="application/ld+json">）
+        for jsonld in selector.xpath('//script[@type="application/ld+json"]//text()').getall():
+            m = re.search(r'"datePublished"\s*:\s*"([^"]+)"', jsonld)
+            if m:
+                parsed = _date_from(m.group(1))
                 if parsed:
                     return parsed
         parsed = _date_from_url(url)

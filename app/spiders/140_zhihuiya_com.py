@@ -159,6 +159,14 @@ def _node_text(node):
     return _clean(" ".join(parts))
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.zhihuiya.com/newknowledge.html',
+    'https://www.zhihuiya.com/observer/innoresearchall/8',
+    'https://www.zhihuiya.com/observer/innoresearchall/2',
+    'https://www.zhihuiya.com/observer/innoresearchall/3',
+    'https://www.zhihuiya.com/observer/innoresearchall/4',
+]
+
 class XPathZhihuiyaComSpider(scrapy.Spider):
     name = "140_zhihuiya_com"
     site_id = "zhihuiya.com"
@@ -173,6 +181,9 @@ class XPathZhihuiyaComSpider(scrapy.Spider):
     entry_url = "https://www.zhihuiya.com/news.html"
     section_urls = ["https://www.zhihuiya.com/news.html"]
     start_urls = ["https://www.zhihuiya.com/news.html"]
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
     # 站点服务端渲染的完整新闻索引，用于补全超出分页范围的历史文章。
     archive_url = "https://www.zhihuiya.com/searchnews.html"
 
@@ -412,6 +423,26 @@ class XPathZhihuiyaComSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     def _inc(self, key, count=1):

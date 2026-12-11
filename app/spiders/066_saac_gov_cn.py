@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/[a-f0-9]{32}\.shtml",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,46 @@ class XPathSaacGovCnSpider(scrapy.Spider):
     source_site = 'https://www.saac.gov.cn/'
     allowed_domains = ['saac.gov.cn']
     entry_url = 'https://www.saac.gov.cn/'
-    section_urls = ['https://www.saac.gov.cn/']
+    section_urls = [
+        'https://www.saac.gov.cn/',
+        'https://www.saac.gov.cn/daj/yaow/list.shtml',
+        'https://www.saac.gov.cn/daj/tzgg/list.shtml',
+        'https://www.saac.gov.cn/daj/xwdt/xwdt.shtml',
+        'https://www.saac.gov.cn/daj/gzdt/gzdt.shtml',
+        'https://www.saac.gov.cn/daj/ywgzdt/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/szda/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/bhkf/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/zxdq/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/qydagz/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/jsxm/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/nync/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/ywgz/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/fzgz/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/bzhgz/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/zhdt/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/fzxgzcfg/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/jygzdt/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/jckc/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/kjgzdt/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/daxxh/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/kjcgtg/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/kjzcfg/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/gjjldt/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/lhgjk/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/dalsh/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/gjxgzcfg/lmlist.shtml',
+        'https://www.saac.gov.cn/daj/xxgk/list.shtml',
+        'https://www.saac.gov.cn/daj/fgbzk/fgbzk.shtml',
+        'https://www.saac.gov.cn/daj/xzfgk/xzfgk.shtml',
+        'https://www.saac.gov.cn/daj/bmgz/dazc_list.shtml',
+        'https://www.saac.gov.cn/daj/gfxwj/dazc_list.shtml',
+        'https://www.saac.gov.cn/daj/dfxfg/notime_lmlist.shtml',
+        'https://www.saac.gov.cn/daj/zffgbz/notime_lmlist.shtml',
+        'https://www.saac.gov.cn/daj/qtwjk/notime_lmlist.shtml',
+        'https://www.saac.gov.cn/daj/gjbz/dabz_list.shtml',
+        'https://www.saac.gov.cn/daj/hybz/dabz_list.shtml',
+        'https://www.saac.gov.cn/daj/zfbz/notime_lmlist.shtml',
+    ]
     start_urls = ['https://www.saac.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +287,14 @@ class XPathSaacGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +318,24 @@ class XPathSaacGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

@@ -29,9 +29,9 @@ LIST_ITEM_XPATH = ''
 LIST_TITLE_XPATH = ".//a/text()"
 LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
-DETAIL_CONTENT_XPATH = ()
+DETAIL_CONTENT_XPATH = ("//div[contains(@class,'content')]",)
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/c2/[a-z]+/\d{6}/t\d+_\d+\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,54 @@ class XPathNpcGovCnSpider(scrapy.Spider):
     source_site = 'http://www.npc.gov.cn/'
     allowed_domains = ['npc.gov.cn']
     entry_url = 'http://www.npc.gov.cn/'
-    section_urls = ['http://www.npc.gov.cn/']
+    section_urls = [
+        'http://www.npc.gov.cn/',
+        'http://www.npc.gov.cn/npc/c2/c183/',
+        'http://www.npc.gov.cn/npc/c2/c183/c199/',
+        'http://www.npc.gov.cn/npc/c2/c183/c12816/',
+        'http://www.npc.gov.cn/npc/c2/c183/c12754/',
+        'http://www.npc.gov.cn/npc/c2/c184/',
+        'http://www.npc.gov.cn/npc/c2/c184/c723/',
+        'http://www.npc.gov.cn/npc/c2/c184/c722/',
+        'http://www.npc.gov.cn/npc/c2/c184/c721/',
+        'http://www.npc.gov.cn/npc/c2/c184/c22243/',
+        'http://www.npc.gov.cn/npc/c2/c184/c22242/',
+        'http://www.npc.gov.cn/npc/c2/c185/',
+        'http://www.npc.gov.cn/npc/c2/c185/c201/',
+        'http://www.npc.gov.cn/npc/c2/c185/c202/',
+        'http://www.npc.gov.cn/npc/c2/c185/c12492/',
+        'http://www.npc.gov.cn/npc/c2/c185/c12493/',
+        'http://www.npc.gov.cn/npc/c2/c189/',
+        'http://www.npc.gov.cn/npc/c2/c189/c220/',
+        'http://www.npc.gov.cn/npc/c2/c189/c221/',
+        'http://www.npc.gov.cn/npc/c2/c189/c7266/',
+        'http://www.npc.gov.cn/npc/c2/c189/c222/',
+        'http://www.npc.gov.cn/npc/c2/c12435/',
+        'http://www.npc.gov.cn/npc/c2/c12435/c12487/',
+        'http://www.npc.gov.cn/npc/c2/c12435/c12488/',
+        'http://www.npc.gov.cn/npc/c2/c12435/c12489/',
+        'http://www.npc.gov.cn/npc/c2/c12435/c12490/',
+        'http://www.npc.gov.cn/npc/c2/c12435/c12491/',
+        'http://www.npc.gov.cn/npc/c2/kgfb/',
+        'http://www.npc.gov.cn/npc/c2/c186/',
+        'http://www.npc.gov.cn/npc/c2/c186/c204/',
+        'http://www.npc.gov.cn/npc/c2/c186/c207/',
+        'http://www.npc.gov.cn/npc/c2/c186/c203/',
+        'http://www.npc.gov.cn/npc/c2/c187/c211/',
+        'http://www.npc.gov.cn/npc/c2/c187/c212/',
+        'http://www.npc.gov.cn/npc/c2/c187/c213/',
+        'http://www.npc.gov.cn/npc/c2/c22454/',
+        'http://www.npc.gov.cn/npc/c2/c190/',
+        'http://www.npc.gov.cn/npc/c12434/c234/',
+        'http://www.npc.gov.cn/npc/c12434/zlk/',
+        'http://www.npc.gov.cn/npc/c12434/c541/',
+        'http://www.npc.gov.cn/npc/c2/c186/c208/',
+        'http://www.npc.gov.cn/npc/c2/c186/c209/',
+        'http://www.npc.gov.cn/npc/c2/c186/c210/',
+        'http://www.npc.gov.cn/npc/c2/c10134/',
+        'http://www.npc.gov.cn/npc/c2/c186/c205/',
+        'http://www.npc.gov.cn/npc/c12434/c22815/',
+    ]
     start_urls = ['http://www.npc.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +295,14 @@ class XPathNpcGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +326,24 @@ class XPathNpcGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

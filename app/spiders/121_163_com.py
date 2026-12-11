@@ -277,6 +277,28 @@ def _content_html_text(node):
     return _clean(" ".join(parts))
 
 
+_SYNCED_SECTION_URLS = [
+    'https://news.163.com/',
+    'https://news.163.com/shehui/',
+    'https://news.163.com/air/',
+    'https://tech.163.com/smart/',
+    'https://tech.163.com/it/',
+    'https://tech.163.com/internet/',
+    'https://tech.163.com/telecom/',
+    'https://tech.163.com/5g/',
+    'https://tech.163.com/special/S1554800475317/',
+    'https://money.163.com/stock/',
+    'https://money.163.com/special/00252G50/macro.html',
+    'https://money.163.com/special/00252C1E/gjcj.html',
+    'https://money.163.com/hkstock/',
+    'https://money.163.com/ipo/',
+    'https://money.163.com/special/caijingyuanchuang/',
+    'https://edu.163.com/',
+    'https://digi.163.com/',
+    'https://mobile.163.com/',
+    'https://gov.163.com/',
+]
+
 class XPath163ComSpider(scrapy.Spider):
     name = "121_163_com"
     site_id = "163.com"
@@ -291,6 +313,9 @@ class XPath163ComSpider(scrapy.Spider):
     entry_url = "https://news.163.com/"
     section_urls = [section[1] for section in SECTIONS]
     start_urls = [section[1] for section in SECTIONS]
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ["163.com", "*.163.com"],
@@ -504,6 +529,26 @@ class XPath163ComSpider(scrapy.Spider):
             normalized = _normalize_feed_time(list_time)
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     def _extract_author(self, response):

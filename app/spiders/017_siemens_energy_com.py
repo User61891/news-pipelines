@@ -1,79 +1,88 @@
-"""'Siemens Energy Inc.'（'国外技术服务'）独立 XPath 爬虫。
+"""'RMG Messtechnik GmbH'（'国外技术服务'）独立爬虫 —— 直连 sitemap.xml，采集全部栏目。
 
-站点：'https://www.siemens-energy.com/global/en.html'
-本脚本自包含全部抓取/解析逻辑，仅依赖 scrapy 与 app.html_markdown（HTML→Markdown
-转换），不继承任何项目级通用爬虫基类。解析全部通过 ``response.xpath(...)`` 完成。
+站点：'https://www.rmg.com/'
+数据源：sitemap.xml（站点自身的 URL 清单接口）
 
-XPath 选择器为初始值，需按站点实际页面结构微调后再投入长期采集。
+「全部栏目」：从 sitemap 枚举全部内容型 URL，按 URL 路径归属栏目，写入
+``source_category``（如 ``'国外技术服务'·栏目``）。详情页是服务端渲染 HTML，用
+XPath 提取标题 / 日期 / 正文。日期按 meta / time / ``*[@class~='date']`` 等结构化
+元素优先，兜底按 URL 内嵌日期或正文首个日期文本；无正文或非内容页自动跳过。
+
+本脚本自包含全部抓取/解析逻辑，仅依赖 scrapy 与 Python 标准库，不继承任何项目级
+通用爬虫基类。
 """
+import html
 import re
 from datetime import datetime
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urlparse
 
 import scrapy
+from scrapy import Selector
 
 from app.html_markdown import html_images, html_to_markdown
 
+_SITEMAP_URLS = ['https://www.omterra.com/sitemap.xml']
+
+# 命中任一才算内容详情页（为空 = 不额外过滤）
+_DETAIL_URL_RES = ['/press-releases/', '/stories/']
+# 命中任一即排除（列表页 / 导航 / 附件）
+_EXCLUDE_URL_RES = ['\\.(pdf|jpe?g|png|gif|docx?|xlsx?|zip)(\\?|$)', '/press-releases/?$', '/stories/?$']
+# (URL 正则, 栏目名)：首个命中者写入 source_category
+_SECTION_RULES = [('/press-releases/', '新闻稿'), ('/stories/', '故事')]
+
+# 站点专属选择器，前置到通用选择器之前
+_DATE_XPATHS = ["//meta[@name='es_page_date']/@content"]
+_CONTENT_XPATHS = ["//div[contains(@class,'text')]"]
+
+_ALLOW_BODY_DATE = True
+
 _SPACE_RE = re.compile(r"\s+")
-_BINARY_EXT = re.compile(
-    r"\.(pdf|doc|docx|xls|xlsx|ppt|pptx|zip|rar|7z|jpg|jpeg|png|gif|mp4|mp3|wav)(\?.*)?$",
-    re.I,
+_DATE_TEXT_RE = re.compile(
+    r"(?:(?:January|February|March|April|May|June|July|August|September|October|"
+    r"November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+"
+    r"\d{1,2}(?:st|nd|rd|th)?,?\s+20\d{2}|"
+    r"\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|"
+    r"October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
+    r"[a-z]*\.?\s+20\d{2}|20\d{2}[-/.]\d{1,2}[-/.]\d{1,2})"
 )
-_DATE_RE = re.compile(
-    r"(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})日?(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?"
-)
-_URL_DATE = re.compile(r"20\d{2}[-_/]?\d{0,2}[-_/]?\d{0,2}")
-
-# ---- 站点 XPath 选择器（按需微调）----
-LIST_ITEM_XPATH = ''
-LIST_TITLE_XPATH = ".//a/text()"
-LIST_LINK_XPATH = ".//a/@href"
-DETAIL_TITLE_XPATH = ('//h1//text()',)
-DETAIL_CONTENT_XPATH = ()
-DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
-
-DEFAULT_CONTENT_XPATH = (
-    "//article",
-    "//div[contains(@class,'TRS_Editor')]",
-    "//div[@id='TRS_AUTOADD']",
-    "//div[@id='UCAP-CONTENT']",
-    "//div[@id='js_content']",
-    "//div[@id='article_content']",
-    "//div[contains(@class,'wzcon')]",
-    "//div[contains(@class,'article-content')]",
-    "//div[contains(@class,'article_content')]",
-    "//div[contains(@class,'article-body')]",
-    "//div[contains(@class,'article-con')]",
-    "//div[contains(@class,'detail-content')]",
-    "//div[contains(@class,'detail_con')]",
-    "//div[contains(@class,'main-content')]",
-    "//div[contains(@class,'news-content')]",
-    "//div[contains(@class,'news_content')]",
-    "//div[contains(@class,'news-text')]",
-    "//div[contains(@class,'pages_content')]",
-    "//div[contains(@class,'content')]",
-    "//div[contains(@id,'content')]",
-    "//div[contains(@class,'zoom')]",
-    "//div[@id='zoom']",
-    "//div[@id='content']",
-    "//div[@class='main']",
+_DATE_FORMATS = (
+    "%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d",
+    "%B %d, %Y", "%b %d, %Y", "%B %d %Y", "%b %d %Y",
+    "%d %B %Y", "%d %b %Y", "%d %B, %Y", "%d %b, %Y",
 )
 
-DEFAULT_DATE_XPATH = (
+_GENERIC_DATE_XPATHS = (
     "//meta[@property='article:published_time']/@content",
-    "//meta[@name='article:published_time']/@content",
-    "//meta[@name='PubDate']/@content",
-    "//meta[@name='pubdate']/@content",
-    "//meta[@itemprop='datePublished']/@content",
+    "//meta[@property='article:modified_time']/@content",
+    "//meta[@name='date']/@content",
     "//meta[@name='dc.date']/@content",
-    "//meta[@name='DC.date']/@content",
-    "//meta[@property='dc:date']/@content",
+    "//meta[@name='pubdate']/@content",
+    "//meta[@name='publishdate']/@content",
+    "//meta[@itemprop='datePublished']/@content",
     "//time/@datetime",
     "//time//text()",
-    "//*[contains(@class,'time')]//text()",
-    "//*[contains(@class,'publish')]//text()",
-    "//span[contains(@class,'date')]//text()",
+    "//*[contains(@class,'publish-date')]//text()",
+    "//*[contains(@class,'article-date')]//text()",
+    "//*[contains(@class,'post-date')]//text()",
+    "//*[contains(@class,'entry-date')]//text()",
+    "//*[contains(@class,'story-date')]//text()",
+    "//*[contains(@class,'date')]//text()",
+)
+
+_GENERIC_CONTENT_XPATHS = (
+    "//article",
+    "//main",
+    "//div[contains(@class,'article-body')]",
+    "//div[contains(@class,'article-content')]",
+    "//div[contains(@class,'rich-text')]",
+    "//div[contains(@class,'field--name-body')]",
+    "//div[contains(@class,'content-section')]",
+    "//div[contains(@class,'story-content')]",
+    "//div[contains(@class,'entry-content')]",
+    "//div[contains(@class,'post-content')]",
+    "//div[contains(@class,'body-content')]",
+    "//div[contains(@class,'wysiwyg')]",
+    "//div[contains(@class,'text-content')]",
 )
 
 
@@ -82,8 +91,6 @@ def _clean(value):
 
 
 def _node_text(node):
-    if node is None:
-        return ""
     parts = node.xpath(
         ".//text()[not(ancestor::script) and not(ancestor::style) and not(ancestor::noscript)]"
     ).getall()
@@ -96,57 +103,86 @@ def _node_html(node):
     return node.get() or ""
 
 
-def _first_text(response, xpaths):
-    for xpath in xpaths:
-        for value in response.xpath(xpath).getall():
-            text = _clean(value)
-            if text:
-                return text
-    return ""
-
-
-def _normalize_date(value):
-    text = _clean(value)
+def _parse_date_text(raw):
+    text = _clean(raw)
     if not text:
         return ""
-    match = _DATE_RE.search(text)
-    if not match:
+    text = re.sub(r"\b(st|nd|rd|th)\b", "", text, flags=re.I)
+    text = re.sub(r"([A-Za-z]{3,9})\.", r"\1", text)
+    for fmt in _DATE_FORMATS:
         try:
-            return datetime.fromisoformat(text).strftime("%Y-%m-%d %H:%M:%S")
+            return datetime.strptime(text, fmt).strftime("%Y-%m-%d")
         except ValueError:
-            return ""
-    year, month, day = int(match.group(1)), int(match.group(2)), int(match.group(3))
-    hour = int(match.group(4) or 0)
-    minute = int(match.group(5) or 0)
-    second = int(match.group(6) or 0)
+            continue
     try:
-        return datetime(year, month, day, hour, minute, second).strftime("%Y-%m-%d %H:%M:%S")
+        return datetime.fromisoformat(text).strftime("%Y-%m-%d %H:%M:%S")
     except ValueError:
         return ""
 
 
-class XPathSiemensEnergyComSpider(scrapy.Spider):
+def _date_from(value):
+    match = _DATE_TEXT_RE.search(_clean(value))
+    if not match:
+        return ""
+    return _parse_date_text(match.group(0))
+
+
+def _date_from_url(url):
+    match = re.search(r"(20\d{2})[-/](\d{1,2})[-/](\d{1,2})", url)
+    if match:
+        try:
+            return f"{int(match.group(1)):04d}-{int(match.group(2)):02d}-{int(match.group(3)):02d}"
+        except ValueError:
+            pass
+    match = re.search(r"(?:^|[/_-])(20\d{2})(\d{2})(\d{2})(?:[/_-]|$)", url)
+    if match:
+        y, m, d = int(match.group(1)), int(match.group(2)), int(match.group(3))
+        if 1 <= m <= 12 and 1 <= d <= 31:
+            return f"{y:04d}-{m:02d}-{d:02d}"
+    match = re.search(r"(?:^|[/_-])(2\d)(\d{2})(\d{2})(?:[/_-]|$)", url)
+    if match:
+        y, m, d = 2000 + int(match.group(1)), int(match.group(2)), int(match.group(3))
+        if 1 <= m <= 12 and 1 <= d <= 31:
+            return f"{y:04d}-{m:02d}-{d:02d}"
+    match = re.search(r"/(20\d{2})/(\d{1,2})/", url)
+    if match:
+        try:
+            return f"{int(match.group(1)):04d}-{int(match.group(2)):02d}-01"
+        except ValueError:
+            pass
+    return ""
+
+
+class SiemensEnergyComSpider(scrapy.Spider):
     name = '017_siemens_energy_com'
     site_id = 'siemens-energy.com'
-    site_name = 'Siemens Energy Inc.'
+    site_name = '西门子能源'
     site_type = 'tech'
     language = 'en'
-    source_title = 'Siemens Energy Inc.'
-    source_name = 'Siemens Energy Inc.'
+    source_title = 'Siemens Energy'
+    source_name = 'Siemens Energy'
     source_category = '国外技术服务'
-    source_site = 'https://www.siemens-energy.com/global/en.html'
-    allowed_domains = ['siemens-energy.com']
-    entry_url = 'https://www.siemens-energy.com/global/en.html'
-    section_urls = ['https://www.siemens-energy.com/global/en.html']
-    start_urls = ['https://www.siemens-energy.com/global/en.html']
-    strict_news_only = True
-    target_content_types = ("text/html",)
-    news_url_keywords = ('news', 'press', 'media', 'insights', 'stories', 'updates', 'xw', 'zx', 'tzgg', 'zwgk', 'gzyw', 'gzdt', 'xwzx')
-    detail_url_patterns = DETAIL_PATTERNS
-    exclude_url_patterns = (_BINARY_EXT.pattern,)
+    source_site = 'https://www.omterra.com/'
+    allowed_domains = ['omterra.com', 'www.omterra.com']
+    entry_url = 'https://www.omterra.com/global/en/home.html'
+    section_urls = [
+        'https://www.omterra.com/global/en/home/press.html',
+        'https://www.omterra.com/global/en/home/press-releases.html',
+        'https://www.omterra.com/global/en/home/stories.html',
+        'https://www.omterra.com/global/en/home/publications.html',
+        'https://www.omterra.com/global/en/home/references.html',
+        'https://www.omterra.com/global/en/home/events.html',
+        'https://www.omterra.com/global/en/home/investor-relations/publications-ad-hoc.html',
+        'https://www.omterra.com/global/en/home/investor-relations/share/shareholder-structure-voting-rights-announcements.html',
+    ]
+    start_urls = ['https://www.omterra.com/sitemap.xml']
+    strict_news_only = False
+    target_content_types = ("text/xml", "application/xml", "application/rss+xml")
+    news_url_keywords = ('news', 'press', 'media', 'insights', 'stories', 'blog', 'release', 'article', 'announcement', 'event', 'publication')
+    detail_url_patterns = ['/press-releases/', '/stories/']
+    exclude_url_patterns = ['\\.(pdf|jpe?g|png|gif|docx?|xlsx?|zip)(\\?|$)', '/press-releases/?$', '/stories/?$']
 
     custom_settings = {
-        "SSRF_ALLOWED_HOSTS": ['siemens-energy.com', '*.siemens-energy.com'],
         "LOG_LEVEL": "INFO",
         "ROBOTSTXT_OBEY": True,
         "CONCURRENT_REQUESTS": 8,
@@ -154,6 +190,9 @@ class XPathSiemensEnergyComSpider(scrapy.Spider):
         "DOWNLOAD_DELAY": 0.5,
         "DOWNLOAD_TIMEOUT": 25,
         "RETRY_TIMES": 2,
+        # 本站仅请求自身 sitemap 与详情页；在 fake-IP 代理环境下，域名解析到
+        # 198.18.x.x / fd00:: 保留段，会被 SSRF 中间件误判，故显式放行本站域。
+        "SSRF_ALLOWED_HOSTS": ['omterra.com', '*.omterra.com'],
         "USER_AGENT": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
             "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -161,119 +200,133 @@ class XPathSiemensEnergyComSpider(scrapy.Spider):
         ),
     }
 
-    max_pages = 80
-    max_depth = 2
-
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._seen = set()
 
     async def start(self):
         # Scrapy 2.13+ 的入口是 async 生成器 ``start()``（旧版 ``start_requests`` 已不再被调用）。
-        for url in self.start_urls:
-            yield scrapy.Request(url, callback=self.parse, meta={"depth": 0})
+        for url in _SITEMAP_URLS:
+            yield scrapy.Request(url, callback=self.parse_sitemap)
 
-    def parse(self, response):
-        depth = int(response.meta.get("depth", 0))
-        if len(self._seen) >= self.max_pages:
+    def parse_sitemap(self, response):
+        selector = Selector(text=response.text, type="xml")
+        # sitemap index：递归跟随子 sitemap
+        subs = selector.xpath("//*[local-name()='sitemap']/*[local-name()='loc']/text()").getall()
+        if subs:
+            for sub in subs:
+                sub = sub.strip()
+                if sub:
+                    yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for href, title in self._iter_links(response):
-            url = urljoin(response.url, href)
-            if not self._same_host(url) or url in self._seen:
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
+            if not url or url in self._seen:
                 continue
             self._seen.add(url)
-            if self._is_article(url):
-                yield scrapy.Request(
-                    url, callback=self.parse_detail, meta={"list_title": title, "depth": depth + 1}
-                )
-            elif depth < self.max_depth:
-                yield scrapy.Request(url, callback=self.parse, meta={"depth": depth + 1})
+            if self._excluded(url) or not self._is_detail(url):
+                continue
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
+
+    def _excluded(self, url):
+        return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
+
+    def _is_detail(self, url):
+        if not _DETAIL_URL_RES:
+            return True
+        return any(re.search(pat, url, re.I) for pat in _DETAIL_URL_RES)
 
     def parse_detail(self, response):
-        title = _first_text(response, DETAIL_TITLE_XPATH) or _clean(response.meta.get("list_title"))
-        content_node = self._extract_content_node(response)
+        url = response.meta.get("url") or response.url
+        selector = Selector(response=response)
+        title = self._extract_title(selector)
+        content_node = self._extract_content_node(selector)
         content = _node_text(content_node)
-        if not content or len(content) < 80:
+        if not title or not content:
             return
         content_html = _node_html(content_node)
-        content_md = html_to_markdown(content_html, response.url)
-        images = html_images(content_html, response.url)
-        publish_time = self._extract_date(response)
+        content_md = html_to_markdown(content_html, url)
+        images = html_images(content_html, url)
+        date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
+        section = self._section_for(url)
         yield {
             "title": title[:300],
-            "url": response.url,
+            "url": url,
             "content": content,
             "content_md": content_md,
             "summary": content[:400],
             "images": images,
             "image_url": images[0] if images else "",
-            "publish_time": publish_time,
+            "publish_time": date_text,
             "source": self.source_name,
             "source_site": self.source_site,
-            "source_category": self.source_category,
-            "domain": (urlparse(response.url).hostname or "").lower().removeprefix("www."),
+            "source_category": f"{self.source_category}·{section}",
+            "domain": (urlparse(url).hostname or 'rmg.com').lower().removeprefix("www."),
         }
 
-    def _iter_links(self, response):
-        if LIST_ITEM_XPATH:
-            for node in response.xpath(LIST_ITEM_XPATH):
-                link = (node.xpath(LIST_LINK_XPATH).get() or "").strip()
-                title = _clean(node.xpath(LIST_TITLE_XPATH).get())
-                if link and title:
-                    yield link, title
-            return
-        for node in response.xpath("//a[@href]"):
-            link = (node.xpath("@href").get() or "").strip()
-            title = _node_text(node)
-            if link and title:
-                yield link, title
+    _GENERIC_TITLES = {
+        "news", "news release", "news releases", "press release", "press releases",
+        "media advisory", "media statement", "media statements", "media center",
+        "announcement", "announcements", "statement", "statements", "blog", "article",
+        "articles", "stories", "newsroom", "insights", "updates",
+        "case study", "case studies", "media release", "media releases",
+        "video", "videos", "webinar", "webinars", "white paper", "white papers",
+        "event", "events", "publication", "publications", "paper", "papers",
+        "press", "media", "report", "reports", "newsletter", "podcast", "podcasts",
+        "brochure", "brochures", "datasheet", "datasheets", "fact sheet", "fact sheets",
+    }
 
-    def _same_host(self, url):
-        host = (urlparse(url).hostname or "").lower().removeprefix("www.")
-        if not host:
-            return False
-        return any(
-            host == d.removeprefix("www.") or host.endswith("." + d.removeprefix("www."))
-            for d in self.allowed_domains
-        )
+    def _extract_title(self, selector):
+        best = ""
+        for node in selector.xpath("//h1"):
+            text = _node_text(node)
+            if len(text) > len(best):
+                best = text
+        best = best.strip().rstrip("|").strip()
+        if best and best.lower() not in self._GENERIC_TITLES:
+            return html.unescape(best)
+        for xp in ("//meta[@property='og:title']/@content", "//title"):
+            value = selector.xpath(xp).get()
+            if value:
+                return html.unescape(_clean(value))
+        return html.unescape(best) if best else ""
 
-    def _is_article(self, url):
-        path = urlparse(url).path
-        if _BINARY_EXT.search(path):
-            return False
-        if DETAIL_PATTERNS:
-            return any(re.search(pattern, path) for pattern in DETAIL_PATTERNS)
-        if not re.search(r"\.(?:htm|html|shtml)$", path):
-            return False
-        return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
+    def _extract_date(self, selector, url):
+        for xp in list(_DATE_XPATHS) + list(_GENERIC_DATE_XPATHS):
+            for value in selector.xpath(xp).getall():
+                parsed = _date_from(value)
+                if parsed:
+                    return parsed
+        parsed = _date_from_url(url)
+        if parsed:
+            return parsed
+        if _ALLOW_BODY_DATE:
+            body = " ".join(selector.xpath("//body//text()").getall())
+            return _date_from(body)
+        return ""
 
-    def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
-        best_node = None
-        best_len = -1
-        for xpath in xpaths:
-            for node in response.xpath(xpath):
+    def _extract_content_node(self, selector):
+        for xp in list(_CONTENT_XPATHS) + list(_GENERIC_CONTENT_XPATHS):
+            for node in selector.xpath(xp):
                 text = _node_text(node)
-                if text and len(text) > best_len:
-                    best_len = len(text)
-                    best_node = node
+                if len(text) >= 80:
+                    return node
+        # 兜底：正文通常是最长的、包含段落或子标题的 div（排除包裹整页的容器）。
+        total = len(_clean(" ".join(selector.xpath("//body//text()").getall()))) or 1
+        best = ""
+        best_node = None
+        for node in selector.xpath("//div[.//p or .//h2 or .//h3]"):
+            text = _node_text(node)
+            if len(text) > len(best) and len(text) < total * 0.95:
+                best = text
+                best_node = node
         return best_node
 
-    def _extract_date(self, response):
-        xpaths = [x for x in DETAIL_DATE_XPATH if x]
-        xpaths.extend(DEFAULT_DATE_XPATH)
-        for xpath in xpaths:
-            for value in response.xpath(xpath).getall():
-                normalized = _normalize_date(value)
-                if normalized:
-                    return normalized
-        for match in re.finditer(
-            r"(?:发布时间|发布日期|日期|时间)\s*[:：]?\s*"
-            r"(20\d{2}[-/.年]\d{1,2}[-/.月]\d{1,2}日?(?:\s+\d{1,2}:\d{2})?)",
-            response.text[:30000],
-        ):
-            normalized = _normalize_date(match.group(1))
-            if normalized:
-                return normalized
-        return ""
+    def _section_for(self, url):
+        for pattern, label in _SECTION_RULES:
+            if re.search(pattern, url, re.I):
+                return label
+        return "新闻"

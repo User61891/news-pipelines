@@ -195,6 +195,56 @@ def _clean_content_html(fragment):
         return ""
 
 
+_SYNCED_SECTION_URLS = [
+    'http://www.mwr.gov.cn/jg/bzzc/liguoying/',
+    'http://www.mwr.gov.cn/jg/bzzc/zlm/',
+    'http://www.mwr.gov.cn/jg/bzzc/cm/',
+    'http://www.mwr.gov.cn/jg/bzzc/lds/',
+    'http://www.mwr.gov.cn/jg/bzzc/wbe/',
+    'http://www.mwr.gov.cn/jg/bzzc/szy/',
+    'http://www.mwr.gov.cn/xw/',
+    'http://www.mwr.gov.cn/xw/ztbd/',
+    'http://www.mwr.gov.cn/xw/wszt/',
+    'http://www.mwr.gov.cn/zw/zwxxgkzl/',
+    'http://www.mwr.gov.cn/zw/tzgg/',
+    'http://www.mwr.gov.cn/zw/slbgb/',
+    'http://www.mwr.gov.cn/zw/zcfg/',
+    'http://www.mwr.gov.cn/fw/spgg/',
+    'http://www.mwr.gov.cn/fw/slgs/',
+    'http://www.mwr.gov.cn/fw/slxf/',
+    'http://www.mwr.gov.cn/hd/',
+    'http://www.mwr.gov.cn/hd/zxft/',
+    'http://www.mwr.gov.cn/zwgk/',
+    'http://www.mwr.gov.cn/zwgk/367/370/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/376/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/377/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/378/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/379/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/383/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/384/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/385/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/389/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/392/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/395/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/398/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/399/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/400/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/401/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/379/380/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/379/381/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/379/382/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/386/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/387/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/388/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/390/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/391/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/392/393/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/392/394/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/395/396/list.html',
+    'http://www.mwr.gov.cn/zwgk/367/395/397/list.html',
+    'http://www.mwr.gov.cn/sj/jbjc/slfpjb/',
+]
+
 class XPathMwrGovCnSpider(scrapy.Spider):
     name = '089_mwr_gov_cn'
     site_id = 'mwr.gov.cn'
@@ -231,6 +281,9 @@ class XPathMwrGovCnSpider(scrapy.Spider):
         'http://www.mwr.gov.cn/zwgk/367/list.html',
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['mwr.gov.cn', '*.mwr.gov.cn'],

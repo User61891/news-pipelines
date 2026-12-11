@@ -28,10 +28,10 @@ _URL_DATE = re.compile(r"20\d{2}[-_/]?\d{0,2}[-_/]?\d{0,2}")
 LIST_ITEM_XPATH = ''
 LIST_TITLE_XPATH = ".//a/text()"
 LIST_LINK_XPATH = ".//a/@href"
-DETAIL_TITLE_XPATH = ('//h1//text()',)
-DETAIL_CONTENT_XPATH = ()
-DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_TITLE_XPATH = ('//*[contains(@class,"title")]//text()', '//h1//text()')
+DETAIL_CONTENT_XPATH = ("//div[contains(@class,'content')]",)
+DETAIL_DATE_XPATH = ("//meta[@name='publishdate']/@content",)
+DETAIL_PATTERNS = (r"/n\d+/n\d+/c\d+/content\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,53 @@ class XPathSasacGovCnSpider(scrapy.Spider):
     source_site = 'http://www.sasac.gov.cn/'
     allowed_domains = ['sasac.gov.cn']
     entry_url = 'http://www.sasac.gov.cn/'
-    section_urls = ['http://www.sasac.gov.cn/']
+    section_urls = [
+        'http://www.sasac.gov.cn/n2588025/index.html',
+        'http://www.sasac.gov.cn/n2588030/index.html',
+        'http://www.sasac.gov.cn/n2588035/index.html',
+        'http://www.sasac.gov.cn/n16582853/index.html',
+        'http://www.sasac.gov.cn/n2588040/index.html',
+        'http://www.sasac.gov.cn/n2588025/n2588144/n35331108/index.html',
+        'http://www.sasac.gov.cn/n2588025/n2588119/index.html',
+        'http://www.sasac.gov.cn/n2588025/n2588124/index.html',
+        'http://www.sasac.gov.cn/n2588025/n2588129/index.html',
+        'http://www.sasac.gov.cn/n2588030/n2588919/index.html',
+        'http://www.sasac.gov.cn/n2588030/n2588924/index.html',
+        'http://www.sasac.gov.cn/n2588030/n2588929/index.html',
+        'http://www.sasac.gov.cn/n2588025/n2588139/index.html',
+        'http://www.sasac.gov.cn/n2588035/n2588320/index.html',
+        'http://www.sasac.gov.cn/n2588035/n2588320/n2588335/index.html',
+        'http://www.sasac.gov.cn/n2588035/n2588320/n2588340/index.html',
+        'http://www.sasac.gov.cn/n2588035/n2588305/index.html',
+        'http://www.sasac.gov.cn/n2588035/n2588300/index.html',
+        'http://www.sasac.gov.cn/n2588025/n2641611/index.html',
+        'http://www.sasac.gov.cn/n2588025/n2643309/index.html',
+        'http://www.sasac.gov.cn/n2588025/n2643314/index.html',
+        'http://www.sasac.gov.cn/n2588025/n13790238/n35266579/index.html',
+        'http://www.sasac.gov.cn/n2588035/n2588325/index.html',
+        'http://www.sasac.gov.cn/n2588035/n2588325/n2588345/index.html',
+        'http://www.sasac.gov.cn/n16582853/n35812660/index.html',
+        'http://www.sasac.gov.cn/n16582853/n16582888/index.html',
+        'http://www.sasac.gov.cn/',
+        'http://www.sasac.gov.cn/n2588025/n2588134/index.html',
+        'http://www.sasac.gov.cn/n2588025/n16303206/index.html',
+        'http://www.sasac.gov.cn/n2588030/n16436136/index.html',
+        'http://www.sasac.gov.cn/n2588030/n2588934/index.html',
+        'http://www.sasac.gov.cn/n2588030/n2588939/index.html',
+        'http://www.sasac.gov.cn/n2588030/n2588944/index.html',
+        'http://www.sasac.gov.cn/n2588030/n2588949/index.html',
+        'http://www.sasac.gov.cn/n2588030/n2588954/index.html',
+        'http://www.sasac.gov.cn/n2588030/n2588959/index.html',
+        'http://www.sasac.gov.cn/n2588030/n2588964/index.html',
+        'http://www.sasac.gov.cn/n2588030/n16436141/index.html',
+        'http://www.sasac.gov.cn/n2588035/n2588325/n4516906/index.html',
+        'http://www.sasac.gov.cn/n2588035/n2588310/index.html',
+        'http://www.sasac.gov.cn/n16582853/n16582883/index.html',
+        'http://www.sasac.gov.cn/n16582853/n16582893/index.html',
+        'http://www.sasac.gov.cn/n16582853/n16582898/index.html',
+        'http://www.sasac.gov.cn/n16582853/n35812671/index.html',
+        'http://www.sasac.gov.cn/n4470048/n32559362/n33126686/index.html',
+    ]
     start_urls = ['http://www.sasac.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +294,14 @@ class XPathSasacGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +325,24 @@ class XPathSasacGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

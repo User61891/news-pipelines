@@ -83,7 +83,7 @@ def _int_header(response, name):
 class GasscoEuSpider(scrapy.Spider):
     name = '028_gassco_eu'
     site_id = 'gassco.eu'
-    site_name = 'Gassco'
+    site_name = '加斯科'
     site_type = 'pipe'
     language = 'en'
     source_title = 'Gassco'
@@ -92,7 +92,26 @@ class GasscoEuSpider(scrapy.Spider):
     source_site = 'https://gassco.eu/en/home/'
     allowed_domains = ['gassco.eu']
     entry_url = 'https://gassco.eu/en/home/'
-    section_urls = ['https://gassco.eu/wp-json/wp/v2/posts', 'https://gassco.eu/wp-json/wp/v2/projects']
+    section_urls = [
+        'https://gassco.eu/nyheter/',
+        'https://gassco.eu/media/',
+        'https://gassco.eu/jobb-i-gassco/',
+        'https://gassco.eu/jobb-i-gassco/ansatt-i-gassco/',
+        'https://gassco.eu/baerekraft/vaar-tilnaerming/',
+        'https://gassco.eu/baerekraft/vaar-tilnaerming/interessenter/',
+        'https://gassco.eu/baerekraft/vaar-tilnaerming/varslingskanal-whistleblowing/',
+        'https://gassco.eu/baerekraft/vaare-forpliktelser/',
+        'https://gassco.eu/baerekraft/vaare-forpliktelser/redusere-klimapavirkningen/',
+        'https://gassco.eu/sikkerhet-beredskap/hms-og-kvalitet/',
+        'https://gassco.eu/sikkerhet-beredskap/it-sikkerhet/',
+        'https://gassco.eu/skipere/',
+        'https://gassco.eu/skipere/transportavtaler/',
+        'https://gassco.eu/wp-json/wp/v2/posts',
+        'https://gassco.eu/wp-json/wp/v2/projects',
+        'https://gassco.eu/en/news/',
+        'https://gassco.eu/en/category/annual-reports/',
+        'https://gassco.eu/en/category/publications/',
+    ]
     start_urls = ['https://gassco.eu/wp-json/wp/v2/posts?per_page=50&page=1']
     strict_news_only = False
     target_content_types = ("application/json",)
@@ -165,6 +184,9 @@ class GasscoEuSpider(scrapy.Spider):
         if not link:
             link = f"https://gassco.eu/en/home/?p={post.get('id') or ''}"
         if not title and not content:
+            return None
+        if len(content) < 30:
+            # 内容过短（如只有面包屑/空正文），跳过
             return None
         content_md = html_to_markdown(content_html, link)
         images = html_images(content_html, link)

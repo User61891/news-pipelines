@@ -25,13 +25,13 @@ _DATE_RE = re.compile(
 _URL_DATE = re.compile(r"20\d{2}[-_/]?\d{0,2}[-_/]?\d{0,2}")
 
 # ---- 站点 XPath 选择器（按需微调）----
-LIST_ITEM_XPATH = ''
+LIST_ITEM_XPATH = "//ul[contains(@class,'txtList_01')]//li"
 LIST_TITLE_XPATH = ".//a/text()"
 LIST_LINK_XPATH = ".//a/@href"
-DETAIL_TITLE_XPATH = ('//h1//text()',)
-DETAIL_CONTENT_XPATH = ()
-DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_TITLE_XPATH = ('//*[contains(@class,"art-title")]//text()', '//meta[@property="og:title"]/@content', '//h1//text()')
+DETAIL_CONTENT_XPATH = ("//div[contains(@class,'art-con')]",)
+DETAIL_DATE_XPATH = ("//meta[@name='MakeTime']/@content",)
+DETAIL_PATTERNS = (r"/xwfbzt/\d{4}/[a-z0-9]+/index\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,8 +137,43 @@ class XPathMofcomGovCnSpider(scrapy.Spider):
     source_site = 'http://www.mofcom.gov.cn/'
     allowed_domains = ['mofcom.gov.cn']
     entry_url = 'http://www.mofcom.gov.cn/'
-    section_urls = ['http://www.mofcom.gov.cn/']
-    start_urls = ['http://www.mofcom.gov.cn/']
+    section_urls = [
+        'http://www.mofcom.gov.cn/szyw/index.html',
+        'http://www.mofcom.gov.cn/xwfb/index.html',
+        'https://www.mofcom.gov.cn/ddesdjsxxpt/index.html',
+        'http://www.mofcom.gov.cn/rdzt/index.html',
+        'https://www.mofcom.gov.cn/swbhqzczt/index.html',
+        'http://www.mofcom.gov.cn/yhyshj/index.html',
+        'http://www.mofcom.gov.cn/zcfb/wwmwwzzccs/index.html',
+        'http://www.mofcom.gov.cn/xwfb/rcxwfb/index.html',
+        'http://www.mofcom.gov.cn/xwfb/xwfyrth/index.html',
+        'http://www.mofcom.gov.cn/xwfb/sjfzrfb/index.html',
+        'http://www.mofcom.gov.cn/xwfbh/index.html',
+        'http://www.mofcom.gov.cn/ckzn/index.shtml',
+        'http://www.mofcom.gov.cn/zwgk/index.html',
+        'http://www.mofcom.gov.cn/zwgk/zcjd/index.html',
+        'http://www.mofcom.gov.cn/zwgk/zcfb/index.html',
+        'http://www.mofcom.gov.cn/zctj/index.html',
+        'http://www.mofcom.gov.cn/hdjl/index.html',
+        'http://www.mofcom.gov.cn/zqyj/qtzqyj/index.html',
+        'http://www.mofcom.gov.cn/zqyj/hwhzqyj/index.html',
+        'http://www.mofcom.gov.cn/',
+        'http://www.mofcom.gov.cn/zcfb/index.html',
+        'http://www.mofcom.gov.cn/zcjd/index.html',
+        'http://www.mofcom.gov.cn/cwxx/index.html',
+        'http://www.mofcom.gov.cn/csyjts/index.html',
+        'http://www.mofcom.gov.cn/scjc/index.html',
+        'http://www.mofcom.gov.cn/tjsh/index.html',
+        'http://www.mofcom.gov.cn/zwjg/index.html',
+        'http://www.mofcom.gov.cn/gdtb/index.html',
+    ]
+    start_urls = [
+        'http://www.mofcom.gov.cn/xwfb/index.html',
+        'http://www.mofcom.gov.cn/xwfbh/index.html',
+        'http://www.mofcom.gov.cn/xwfb/rcxwfb/index.html',
+        'http://www.mofcom.gov.cn/xwfb/xwfyrth/index.html',
+        'http://www.mofcom.gov.cn/xwfb/sjfzrfb/index.html',
+    ]
     strict_news_only = True
     target_content_types = ("text/html",)
     news_url_keywords = ('news', 'press', 'media', 'insights', 'stories', 'updates', 'xw', 'zx', 'tzgg', 'zwgk', 'gzyw', 'gzdt', 'xwzx')
@@ -147,8 +182,9 @@ class XPathMofcomGovCnSpider(scrapy.Spider):
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['mofcom.gov.cn', '*.mofcom.gov.cn'],
+        "PLAYWRIGHT_HOSTS": ['mofcom.gov.cn', '*.mofcom.gov.cn'],
+        "ROBOTSTXT_OBEY": False,
         "LOG_LEVEL": "INFO",
-        "ROBOTSTXT_OBEY": True,
         "CONCURRENT_REQUESTS": 8,
         "CONCURRENT_REQUESTS_PER_DOMAIN": 2,
         "DOWNLOAD_DELAY": 0.5,
@@ -248,11 +284,14 @@ class XPathMofcomGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +315,24 @@ class XPathMofcomGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

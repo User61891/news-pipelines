@@ -320,6 +320,52 @@ def _strip_leading_title(content, title):
     return content[match.end():].lstrip("：:，,。.-— \t\r\n")
 
 
+_SYNCED_SECTION_URLS = [
+    'https://gzw.hainan.gov.cn/jbxxgk/',
+    'https://gzw.hainan.gov.cn/tttj/',
+    'https://gzw.hainan.gov.cn/zwgk_23509/newxxgk_index.html',
+    'https://gzw.hainan.gov.cn/zwgk_23509/zfwj/',
+    'https://gzw.hainan.gov.cn/zwgk_23509/zwgkgzyd/',
+    'https://gzw.hainan.gov.cn/jdhy/',
+    'https://gzw.hainan.gov.cn/jdhy/zcjd/zxjd/',
+    'https://gzw.hainan.gov.cn/jdhy/zcjd/sptj/',
+    'https://gzw.hainan.gov.cn/jdhy/hygq/',
+    'https://gzw.hainan.gov.cn/jdhy/xwfbh/',
+    'https://gzw.hainan.gov.cn/zxfw_27525/qymd/',
+    'https://gzw.hainan.gov.cn/gzhd_27503/',
+    'https://gzw.hainan.gov.cn/gzhd_27503/zxdc/',
+    'https://gzw.hainan.gov.cn/gzhd_27503/zjjgfk/',
+    'https://gzw.hainan.gov.cn/gzhd_27503/ywzsk/',
+    'https://gzw.hainan.gov.cn/gzgz/',
+    'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/?ClassInfoId=2523',
+    'https://gzw.hainan.gov.cn/jbxxgk/ldxx/',
+    'https://gzw.hainan.gov.cn/zxfw_27525/qymd/zdjgqyml/',
+    'https://gzw.hainan.gov.cn/zxfw_27525/qymd/ssqywxjz/',
+    'http://gzw.hainan.gov.cn/rdzt_27541/gzgqcjd/index.html',
+    'http://gzw.hainan.gov.cn/rdzt_27541/yqft/',
+    'http://gzw.hainan.gov.cn/rdzt_27541/kgzxchr/',
+    'http://gzw.hainan.gov.cn/rdzt_27541/gzxf/',
+    'https://gzw.hainan.gov.cn/gzgz/qydj/',
+    'https://gzw.hainan.gov.cn/gzgz/gqggzc/',
+    'https://gzw.hainan.gov.cn/gzgz/zhgl/',
+    'https://gzw.hainan.gov.cn/gzgz/gszl/',
+    'https://gzw.hainan.gov.cn/gzgz/hggl/',
+    'https://gzw.hainan.gov.cn/gzgz/rcgz/',
+    'https://gzw.hainan.gov.cn/gzgz/dshjs/',
+    'https://gzw.hainan.gov.cn/gzgz/zshz/',
+    'https://gzw.hainan.gov.cn/rdzt_27541/fpgj/',
+    'https://gzw.hainan.gov.cn/zwgk_23509/zfwj/bmwj/',
+    'https://gzw.hainan.gov.cn/zwgk_23509/gzsj/',
+    'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/1893/1998/list.html',
+    'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/1893/1901/list.html',
+    'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/1893/2529/list.html',
+    'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/1893/2530/list.html',
+    'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/1893/2531/list.html',
+    'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/1893/1898/list.html',
+    'https://gzw.hainan.gov.cn/zwgk_23509/sjkf/',
+    'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkxgzd/newxxgk_index.html',
+]
+
 class XPathGzwHainanGovCnSpider(scrapy.Spider):
     name = '096_gzw_hainan_gov_cn'
     site_id = 'gzw.hainan.gov.cn'
@@ -334,6 +380,9 @@ class XPathGzwHainanGovCnSpider(scrapy.Spider):
     entry_url = 'https://gzw.hainan.gov.cn/'
     section_urls = list(_SECTION_URLS)
     start_urls = list(_SECTION_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         # 站点只从 gzw 子域取数；站外（微信/国务院国资委）链接跳过。

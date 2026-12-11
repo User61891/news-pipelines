@@ -172,6 +172,10 @@ def _clean_content_html(html_fragment):
     return cleaned.replace("\xa0", " ")
 
 
+_SYNCED_SECTION_URLS = [
+    'https://pss-system.cponline.cnipa.gov.cn/',
+]
+
 class XPathPssSystemCponlineCnipaGovCnSpider(scrapy.Spider):
     name = "142_pss_system_cponline_cnipa_gov_cn"
     site_id = "pss-system.cponline.cnipa.gov.cn"
@@ -186,6 +190,9 @@ class XPathPssSystemCponlineCnipaGovCnSpider(scrapy.Spider):
     entry_url = _BASE + "/"
     section_urls = [_SECTION_URL]
     start_urls = [_SECTION_URL]
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ["pss-system.cponline.cnipa.gov.cn"],

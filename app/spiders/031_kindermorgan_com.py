@@ -28,7 +28,7 @@ _DETAIL_URL_RES = ['/Pages/Energy-Delivered/[^/]+$', '/Operations/KM-Treating/Ne
 # 命中任一即排除（列表页 / 导航 / 附件）
 _EXCLUDE_URL_RES = ['\\.(pdf|jpe?g|png|gif|docx?|xlsx?|zip|mp4)(\\?|$)']
 # (URL 正则, 栏目名)：首个命中者写入 source_category
-_SECTION_RULES = [('/Energy-Delivered/', 'Energy Delivered 故事'), ('/KM-Treating/News/', 'KM-Treating 新闻'), ('/Energy-Realities/', '能源现实')]
+_SECTION_RULES = [('/Energy-Delivered/', 'Energy Delivered 故事'), ('/KM-Treating/News/', 'KM-Treating 新闻'), ('/Energy-Realities/', '能源现实'), ('/in-the-news/', '媒体报道')]
 
 # 站点专属选择器，前置到通用选择器之前
 _DATE_XPATHS = []
@@ -156,7 +156,7 @@ def _date_from_url(url):
 class KindermorganComSpider(scrapy.Spider):
     name = '031_kindermorgan_com'
     site_id = 'kindermorgan.com'
-    site_name = 'Kinder Morgan Inc'
+    site_name = '金德摩根'
     site_type = 'pipe'
     language = 'en'
     source_title = 'Kinder Morgan Inc'
@@ -165,7 +165,19 @@ class KindermorganComSpider(scrapy.Spider):
     source_site = 'https://www.kindermorgan.com/'
     allowed_domains = ['kindermorgan.com']
     entry_url = 'https://www.kindermorgan.com/'
-    section_urls = ['https://www.kindermorgan.com/sitemap.xml']
+    section_urls = [
+        'https://www.kindermorgan.com/Operations/Tariffs',
+        'https://www.kindermorgan.com/ETV/CCUS',
+        'https://www.kindermorgan.com/In-the-News',
+        'https://www.kindermorgan.com/Safety-Environmental/Safety',
+        'https://www.kindermorgan.com/Energy-Delivered/',
+        'https://www.kindermorgan.com/KM-Treating/News/',
+        'https://ir.kindermorgan.com/news/',
+        'https://www.kindermorgan.com/pages/energy-delivered',
+        'https://www.kindermorgan.com/about-us/policy-papers',
+        'https://www.kindermorgan.com/Safety-Environment/Public-Awareness/The-Responder',
+        'https://www.kindermorgan.com/Safety-Environment/Sustainability/Sustainability-Reports',
+    ]
     start_urls = ['https://www.kindermorgan.com/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -210,14 +222,15 @@ class KindermorganComSpider(scrapy.Spider):
                 if sub:
                     yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for loc in selector.xpath("//*[local-name()='url']/*[local-name()='loc']/text()").getall():
-            url = loc.strip()
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
             if not url or url in self._seen:
                 continue
             self._seen.add(url)
             if self._excluded(url) or not self._is_detail(url):
                 continue
-            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url})
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
 
     def _excluded(self, url):
         return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
@@ -239,6 +252,8 @@ class KindermorganComSpider(scrapy.Spider):
         content_md = html_to_markdown(content_html, url)
         images = html_images(content_html, url)
         date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
         section = self._section_for(url)
         yield {
             "title": title[:300],

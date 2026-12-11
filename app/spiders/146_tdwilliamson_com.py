@@ -215,10 +215,16 @@ def _parse_datetime(raw):
     return ""
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.tdwilliamson.com/in-service-welding',
+    'https://www.tdwilliamson.com/manufacturing',
+    'https://www.tdwilliamson.com/code-of-conduct',
+]
+
 class TdwilliamsonComSpider(scrapy.Spider):
     name = '146_tdwilliamson_com'
     site_id = 'tdwilliamson.com'
-    site_name = 'T.D. Williamson'
+    site_name = 'T.D.威廉森'
     site_type = 'inspect'
     language = 'en'
     source_title = 'T.D. Williamson'
@@ -229,6 +235,9 @@ class TdwilliamsonComSpider(scrapy.Spider):
     entry_url = 'https://www.tdwilliamson.com/'
     section_urls = list(_SECTION_URLS)
     start_urls = list(_SECTION_URLS) + list(_SITEMAP_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "LOG_LEVEL": "INFO",

@@ -312,6 +312,13 @@ def _sanitize_fragment(node):
     return text, fragment
 
 
+_SYNCED_SECTION_URLS = [
+    'https://zwgk.mct.gov.cn/',
+    'https://www.mct.gov.cn/hdjl/xwfbh/',
+    'https://zwgk.mct.gov.cn/zfxxgkml/447/518/519/index_3081.html',
+    'https://zwgk.mct.gov.cn/zfxxgkml/447/518/520/index_3081.html',
+]
+
 class XPathZwgkMctGovCnSpider(scrapy.Spider):
     name = "085_zwgk_mct_gov_cn"
     site_id = "zwgk.mct.gov.cn"
@@ -326,6 +333,9 @@ class XPathZwgkMctGovCnSpider(scrapy.Spider):
     entry_url = "https://zwgk.mct.gov.cn/zfxxgkml/"
     section_urls = [url for url, _name in _SECTIONS]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ["mct.gov.cn", "*.mct.gov.cn"],
@@ -560,6 +570,26 @@ class XPathZwgkMctGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     def _section_name(self, url):

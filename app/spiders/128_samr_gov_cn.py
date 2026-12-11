@@ -217,6 +217,32 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.samr.gov.cn/xw/index.html',
+    'https://www.samr.gov.cn/hd/index.html',
+    'https://www.samr.gov.cn/zw/sj/index.html',
+    'https://www.samr.gov.cn/zw/sj/sjzx/qgrzsjtj/index.html',
+    'https://www.samr.gov.cn/zw/zfxxgk/zfxxgkzn/index.html',
+    'https://www.samr.gov.cn',
+    'https://www.samr.gov.cn/zw/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2026n/srxxxcgcddesjwzqhjs/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2026n/dsjqysymmbhnltsfwy/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2026n/pcfatyschgpjzkddd/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2026n/slhjxzqzjgxxjy/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2026n/2026nzggpjzzcxcz/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2026n/scjdglstlgcss/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2025n/srxxxcgcddesjszqhjs/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2025n/zggpzcxcz/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2025n/sqxzjcgs/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2025n/zhzznjsjzwhgpjzsczx/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2025n/dsjqysymmbhnltsfwy/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2025n/ggf/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2024n/20thszqh/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2024n/jzz2024/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2024n/shxd/index.html',
+    'https://www.samr.gov.cn/zt/ndzt/2024n/2ndqyfwy/index.html',
+]
+
 class XPathSamrGovCnSpider(scrapy.Spider):
     name = '128_samr_gov_cn'
     site_id = 'samr.gov.cn'
@@ -268,6 +294,9 @@ class XPathSamrGovCnSpider(scrapy.Spider):
         'https://www.samr.gov.cn/rkjcs/tzgg/index.html',
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['samr.gov.cn', '*.samr.gov.cn'],

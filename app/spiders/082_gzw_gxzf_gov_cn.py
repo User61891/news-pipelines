@@ -303,6 +303,31 @@ def _pruned_copy(node):
     return scrapy.Selector(root=clone)
 
 
+_SYNCED_SECTION_URLS = [
+    'http://gzw.gxzf.gov.cn/gxgq/',
+    'http://gzw.gxzf.gov.cn/dsgz/',
+    'http://gzw.gxzf.gov.cn/wsbs1/',
+    'http://gzw.gxzf.gov.cn/qyxx/',
+    'http://gzw.gxzf.gov.cn/ldry/index.shtml',
+    'http://gzw.gxzf.gov.cn/jbpt/t5085612.shtml',
+    'http://gzw.gxzf.gov.cn/xxgk/',
+    'http://gzw.gxzf.gov.cn/xxgk/gknr/ldjjjfg/',
+    'http://gzw.gxzf.gov.cn/xxgk/xxgkzn/',
+    'http://gzw.gxzf.gov.cn/xxgk/gknr/zfxxgkjbml/',
+    'http://gzw.gxzf.gov.cn/hdjl/',
+    'http://gzw.gxzf.gov.cn/hdjl/myzj/',
+    'http://gzw.gxzf.gov.cn/hdjl/spdb/',
+    'http://gzw.gxzf.gov.cn/hdjl/zlxz/',
+    'http://gzw.gxzf.gov.cn/xwzx/',
+    'http://gzw.gxzf.gov.cn/xxgk/gknr/cwxx/',
+    'http://gzw.gxzf.gov.cn/xxgk/gknr/ghjh/',
+    'http://gzw.gxzf.gov.cn/xxgk/zfxxgkgzndbg/',
+    'http://gzw.gxzf.gov.cn/wjzx/2026nwj/',
+    'http://gzw.gxzf.gov.cn/ztzl/rdzt/tjqlgqjs_1/',
+    'http://gzw.gxzf.gov.cn/ztzl/rdzt/tjqljgjs_1/',
+    'http://gzw.gxzf.gov.cn/xxgk/gknr/tjxx/',
+]
+
 class XPathGzwGxzfGovCnSpider(scrapy.Spider):
     name = "082_gzw_gxzf_gov_cn"
     site_id = "gzw.gxzf.gov.cn"
@@ -318,6 +343,9 @@ class XPathGzwGxzfGovCnSpider(scrapy.Spider):
     # 真实栏目页（新闻/动态/公告/采购/招聘/政策解读），分页由 index_N.shtml 显式跟进。
     section_urls = list(SECTION_NAMES)
     start_urls = list(SECTION_NAMES)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ["gzw.gxzf.gov.cn"],

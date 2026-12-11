@@ -214,7 +214,7 @@ def _sanitize_html(fragment):
 class XPathPubscholarCnSpider(scrapy.Spider):
     name = '123_pubscholar_cn'
     site_id = 'pubscholar.cn'
-    site_name = 'pubscholar.cn'
+    site_name = 'PubScholar公益学术平台'
     site_type = 'smart'
     language = 'zh-CN'
     source_title = 'pubscholar.cn'
@@ -512,6 +512,26 @@ class XPathPubscholarCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     def _build_item(self, response, title, content, content_md, images, publish_time, author):

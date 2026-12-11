@@ -374,10 +374,14 @@ def _infer_next_index_page(url, inferred_count, max_inferred):
     return urlunparse((parsed.scheme, parsed.netloc, next_path, "", "", ""))
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.ipceyyc.com/media/news/',
+]
+
 class XPathIpcconferenceComSpider(scrapy.Spider):
     name = '129_ipcconference_com'
     site_id = 'ipcconference.com'
-    site_name = 'ipcconference.com'
+    site_name = '国际管道会议'
     site_type = 'robot'
     language = 'en'
     source_title = 'ipcconference.com'
@@ -389,9 +393,12 @@ class XPathIpcconferenceComSpider(scrapy.Spider):
     # 仅保留已确认的入口；栏目在运行时从首页导航显式发现，不编造栏目 URL。
     section_urls = ['https://www.ipcconference.com']
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
-        "SSRF_ALLOWED_HOSTS": ['ipcconference.com', '*.ipcconference.com'],
+        "SSRF_ALLOWED_HOSTS": ['ipceyyc.com', '*.ipceyyc.com'],
         "LOG_LEVEL": "INFO",
         "ROBOTSTXT_OBEY": True,
         "CONCURRENT_REQUESTS": 8,

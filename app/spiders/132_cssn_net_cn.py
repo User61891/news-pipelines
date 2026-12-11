@@ -180,10 +180,25 @@ def _normalize_url(url):
     )
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.cssn.net.cn/cssn/lex',
+    'https://www.cssn.net.cn/cssn/senior_search',
+    'https://www.cssn.net.cn/cssn/batch',
+    'https://www.cssn.net.cn/q',
+    'https://www.cssn.net.cn/cssn/promote',
+    'https://www.cssn.net.cn/cssn/index',
+    'https://www.cssn.net.cn/cssn/list?a104=GB-BSI&orderby=-a101',
+    'https://www.cssn.net.cn/cssn/list?a104=RU-GOST&orderby=-a101',
+    'https://www.cssn.net.cn/cssn/list?a104=AU-AS&orderby=-a101',
+    'https://www.cssn.net.cn/cssn/list?a104=CA-CSA&orderby=-a101',
+    'https://www.cssn.net.cn/cssn/list?a104=US-ANSI&orderby=-a101',
+    'https://www.cssn.net.cn/cssn/list?a104=NZ-NZS&orderby=-a101',
+]
+
 class XPathCssnNetCnSpider(scrapy.Spider):
     name = '132_cssn_net_cn'
     site_id = 'cssn.net.cn'
-    site_name = 'cssn.net.cn'
+    site_name = '中国标准服务网'
     site_type = 'standard'
     language = 'zh-CN'
     source_title = 'cssn.net.cn'
@@ -194,6 +209,9 @@ class XPathCssnNetCnSpider(scrapy.Spider):
     entry_url = 'https://www.cssn.net.cn/cssn/index'
     section_urls = [LIST_PAGE_URL.format(query=query) for _, query in SECTIONS]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['cssn.net.cn', '*.cssn.net.cn'],

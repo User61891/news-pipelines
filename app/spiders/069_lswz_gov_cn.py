@@ -137,7 +137,63 @@ class XPathLswzGovCnSpider(scrapy.Spider):
     source_site = 'https://www.lswz.gov.cn/'
     allowed_domains = ['lswz.gov.cn']
     entry_url = 'https://www.lswz.gov.cn/'
-    section_urls = ['https://www.lswz.gov.cn/html/xinwen/index.shtml', 'https://www.lswz.gov.cn/html/tzgg/index.shtml', 'https://www.lswz.gov.cn/html/zcfb/index.shtml']
+    section_urls = [
+        'https://www.lswz.gov.cn/html/xinwen/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/index.shtml',
+        'https://www.lswz.gov.cn/html/djgz/index.shtml',
+        'https://www.lswz.gov.cn/html/zcfb/index.shtml',
+        'https://www.lswz.gov.cn/html/tzgg/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/lstk/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/wzcb/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/nycb/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/aqyj/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/fgtg/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/gjks/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/cwsj/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/cckj/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/zfdc/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/gjjl/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/rsrc/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/bzzl/index.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/lshcbyj/index.shtml',
+        'https://www.lswz.gov.cn/html/szyw/index.shtml',
+        'https://www.lswz.gov.cn/html/zmhd/jzxx/index.shtml',
+        'https://www.lswz.gov.cn/html/zmhd/lysj/index.shtml',
+        'https://www.lswz.gov.cn/html/xinfangqudao/index.shtml',
+        'https://www.lswz.gov.cn/html/zmhd/zcjd/index.shtml',
+        'https://www.lswz.gov.cn/html/zmhd/ftzb/index.shtml',
+        'https://www.lswz.gov.cn/html/zmhd/yjzj/index.shtml',
+        'https://www.lswz.gov.cn/html/sjzz/index.shtml',
+        'https://www.lswz.gov.cn/html/sjzz/wss/index.shtml',
+        'https://www.lswz.gov.cn/html/sjzz/lscbs/index.shtml',
+        'https://www.lswz.gov.cn/html/sjzz/wzcbs/index.shtml',
+        'https://www.lswz.gov.cn/html/sjzz/nycbs/index.shtml',
+        'https://www.lswz.gov.cn/html/sjzz/yjwzcbs/index.shtml',
+        'https://www.lswz.gov.cn/html/sjzz/fgtgs/index.shtml',
+        'https://www.lswz.gov.cn/html/sjzz/ghjss/index.shtml',
+        'https://www.lswz.gov.cn/html/sjzz/cwsjs/index.shtml',
+        'https://www.lswz.gov.cn/html/sjzz/cckjs/index.shtml',
+        'https://www.lswz.gov.cn/html/sjzz/zfdcj/index.shtml',
+        'https://www.lswz.gov.cn/html/gzdt2026year/list_zh.shtml',
+        'https://www.lswz.gov.cn/html/dfdt2026year/list_zh.shtml',
+        'https://www.lswz.gov.cn/html/mtsy2026year/list_zh.shtml',
+        'https://www.lswz.gov.cn/html/zcfb/wenjian.shtml',
+        'https://www.lswz.gov.cn/html/zcfb/wj_xzgfxwj.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/lstk/gzdt.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/bzzl/zlaq.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/bzzl/lybz.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/lshcbyj/yjzx.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/lshcbyj/zjpx.shtml',
+        'https://www.lswz.gov.cn/html/zfxxgk/fdzdgknr.shtml',
+        'https://www.lswz.gov.cn/html/zfxxgk/zfxxcwxx.shtml',
+        'https://www.lswz.gov.cn/html/zfxxgk/zfxxbmyjs.shtml',
+        'https://www.lswz.gov.cn/html/zfxxgk/zfxxjytadf.shtml',
+        'https://www.lswz.gov.cn/html/zfxxgk/zfxxgknb.shtml',
+        'https://www.lswz.gov.cn/html/zcfb/wj_qtwj.shtml',
+        'https://www.lswz.gov.cn/html/zmhd/lysj/lssg-szym.shtml',
+        'https://www.lswz.gov.cn/html/zmhd/lysj/lszl.shtml',
+        'https://www.lswz.gov.cn/html/ywpd/rsrc/hyrc.shtml',
+    ]
     start_urls = ['https://www.lswz.gov.cn/html/xinwen/index.shtml', 'https://www.lswz.gov.cn/html/tzgg/index.shtml', 'https://www.lswz.gov.cn/html/zcfb/index.shtml']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +304,14 @@ class XPathLswzGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +335,24 @@ class XPathLswzGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

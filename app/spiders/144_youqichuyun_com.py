@@ -178,6 +178,10 @@ def _clean_content_html(html_fragment):
     return cleaned, text
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.youqichuyun.com/portal.php',
+]
+
 class XPathYouqichuyunComSpider(scrapy.Spider):
     name = "144_youqichuyun_com"
     site_id = "youqichuyun.com"
@@ -192,6 +196,9 @@ class XPathYouqichuyunComSpider(scrapy.Spider):
     entry_url = "https://www.youqichuyun.com/"
     section_urls = list(SECTION_URLS)
     start_urls = list(SECTION_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ["youqichuyun.com", "*.youqichuyun.com"],

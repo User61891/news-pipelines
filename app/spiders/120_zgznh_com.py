@@ -188,10 +188,25 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.zgznh.com/mall/',
+    'https://www.zgznh.com/psznh/',
+    'https://www.zgznh.com/sell/',
+    'https://www.zgznh.com/news/',
+    'https://www.zgznh.com/exhibit/',
+    'https://www.zgznh.com/link/index-htm-action-reg.html',
+    'https://www.zgznh.com/down/',
+    'https://www.zgznh.com/extend/agreement.html',
+    'https://www.zgznh.com/spread/',
+    'https://www.zgznh.com/gift/',
+    'https://www.zgznh.com/exhibit/list-361.html',
+    'https://www.zgznh.com/exhibit/list-1504.html',
+]
+
 class XPathZgznhComSpider(scrapy.Spider):
     name = '120_zgznh_com'
     site_id = 'zgznh.com'
-    site_name = 'zgznh.com'
+    site_name = '智能化网'
     site_type = 'smart'
     language = 'zh-CN'
     source_title = 'zgznh.com'
@@ -202,6 +217,9 @@ class XPathZgznhComSpider(scrapy.Spider):
     entry_url = 'https://www.zgznh.com/news/'
     section_urls = [url for _, url in SECTIONS]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['zgznh.com', '*.zgznh.com'],

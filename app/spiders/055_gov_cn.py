@@ -137,7 +137,41 @@ class XPathGovCnSpider(scrapy.Spider):
     source_site = 'https://www.gov.cn/'
     allowed_domains = ['gov.cn']
     entry_url = 'https://www.gov.cn/'
-    section_urls = ['https://www.gov.cn/']
+    section_urls = [
+        'https://www.gov.cn/yaowen/liebiao/',
+        'https://www.gov.cn/zhengce/index.htm',
+        'https://www.gov.cn/zhengce/xxgk/',
+        'https://www.gov.cn/zhengce/qiye/',
+        'https://www.gov.cn/zhengce/jiedu/',
+        'https://www.gov.cn/guoqing/guoqi/',
+        'https://www.gov.cn/guoqing/guoge/index.htm',
+        'https://www.gov.cn/guoqing/guohui/',
+        'https://www.gov.cn/guoqing/',
+        'https://www.gov.cn/gongbao/currentissue.htm',
+        'https://www.gov.cn/zhengce/xzfgk/',
+        'https://www.gov.cn/zhengce/xxgk/gjgzk/index.htm',
+        'https://www.gov.cn/lianbo/',
+        'https://www.gov.cn/hudong/wsdy/',
+        'https://www.gov.cn/hudong/hygq/lyhf/',
+        'https://www.gov.cn/fuwu/gongmin/chusheng/#1',
+        'https://www.gov.cn/fuwu/gongmin/ruxue/#2',
+        'https://www.gov.cn/fuwu/gongmin/gongzuo/#3',
+        'https://www.gov.cn/fuwu/gongmin/jiuyi/#7',
+        'https://www.gov.cn/fuwu/gongmin/tuixiu/#9',
+        'https://www.gov.cn/fuwu/qiye/kbqy/#0',
+        'https://www.gov.cn/fuwu/qiye/jyfz/#1',
+        'https://www.gov.cn/fuwu/qiye/qyyg/#2',
+        'https://www.gov.cn/fuwu/qiye/nsjf/#3',
+        'https://www.gov.cn/fuwu/qiye/zxtc/#4',
+        'https://www.gov.cn/fuwu/gongmin/shenghuo/#4',
+        'https://www.gov.cn/fuwu/gongmin/anju/#5',
+        'https://www.gov.cn/fuwu/gongmin/hunyin/#6',
+        'https://www.gov.cn/index.htm',
+        'https://www.gov.cn/',
+        'https://www.gov.cn/zhengce/zuixin/',
+        'https://www.gov.cn/zhengce/wenjian/zhongyang/',
+        'https://www.gov.cn/zhengce/jiedu/index.htm',
+    ]
     start_urls = ['https://www.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +282,14 @@ class XPathGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +313,24 @@ class XPathGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

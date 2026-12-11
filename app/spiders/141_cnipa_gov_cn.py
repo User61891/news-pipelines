@@ -143,6 +143,40 @@ def _clean_author(value):
     return re.sub(r"^(?:作者|撰文|文|记者|本报记者)\s*[：:]\s*", "", text)
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.cnipa.gov.cn/col/col3692/index.html',
+    'http://www.cnipa.gov.cn/col/col52/index.html',
+    'http://www.cnipa.gov.cn/col/col53/index.html',
+    'http://www.cnipa.gov.cn/col/col55/index.html',
+    'http://www.cnipa.gov.cn/col/col62/index.html',
+    'http://www.cnipa.gov.cn/col/col74/index.html',
+    'http://www.cnipa.gov.cn/col/col75/index.html',
+    'http://www.cnipa.gov.cn/col/col66/index.html',
+    'http://www.cnipa.gov.cn/col/col164/index.html',
+    'http://www.cnipa.gov.cn/col/col2632/index.html',
+    'https://www.cnipa.gov.cn/col/col2419/index.html',
+    'http://www.cnipa.gov.cn/col/col1388/index.html',
+    'http://www.cnipa.gov.cn/col/col32/index.html',
+    'https://www.cnipa.gov.cn/col/col2430/index.html',
+    'https://www.cnipa.gov.cn/col/col46/index.html',
+    'https://www.cnipa.gov.cn/col/col45/index.html',
+    'https://www.cnipa.gov.cn/',
+    'https://www.cnipa.gov.cn/col/col98/index.html',
+    'https://www.cnipa.gov.cn/col/col99/index.html',
+    'https://www.cnipa.gov.cn/col/col95/index.html',
+    'https://www.cnipa.gov.cn/col/col96/index.html',
+    'https://www.cnipa.gov.cn/col/col3323/index.html',
+    'https://www.cnipa.gov.cn/col/col104/index.html',
+    'https://www.cnipa.gov.cn/col/col106/index.html',
+    'https://www.cnipa.gov.cn/col/col2741/index.html',
+    'https://www.cnipa.gov.cn/col/col1408/index.html',
+    'https://www.cnipa.gov.cn/col/col2633/index.html',
+    'https://www.cnipa.gov.cn/col/col1412/index.html',
+    'https://www.cnipa.gov.cn/col/col1413/index.html',
+    'https://www.cnipa.gov.cn/col/col1414/index.html',
+    'https://www.cnipa.gov.cn/col/col1415/index.html',
+]
+
 class XPathCnipaGovCnSpider(scrapy.Spider):
     name = "141_cnipa_gov_cn"
     site_id = "cnipa.gov.cn"
@@ -183,6 +217,9 @@ class XPathCnipaGovCnSpider(scrapy.Spider):
         "https://www.cnipa.gov.cn/col/col707/index.html",   # 热点回应
     ]
     start_urls = section_urls
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ["www.cnipa.gov.cn", "cnipa.gov.cn"],

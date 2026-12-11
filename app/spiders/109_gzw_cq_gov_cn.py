@@ -226,6 +226,38 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'http://gzw.cq.gov.cn/zwgk_191/',
+    'http://gzw.cq.gov.cn/hdjl_191/',
+    'http://gzw.cq.gov.cn/gqdj/',
+    'http://gzw.cq.gov.cn/sy_191/bmdt/',
+    'http://gzw.cq.gov.cn/tzgg_191/',
+    'http://gzw.cq.gov.cn/zwgk_191/fdzdgknr/',
+    'http://gzw.cq.gov.cn/hdjl_191/gkxx/',
+    'http://gzw.cq.gov.cn/hdjl_191/gkxx/wyxx/',
+    'http://gzw.cq.gov.cn/sy_191/tt/',
+    'https://gzw.cq.gov.cn/sy_191/jdtp/',
+    'https://gzw.cq.gov.cn/zwgk_191/fdzdgknr/zcwj/qtwj/',
+    'https://gzw.cq.gov.cn/zwgk_191/fdzdgknr/zczxwdk/',
+    'https://gzw.cq.gov.cn/zwgk_191/fdzdgknr/gzjghgqgg/ghfz/',
+    'https://gzw.cq.gov.cn/zwgk_191/fdzdgknr/gzjghgqgg/cwjd/',
+    'https://gzw.cq.gov.cn/zwgk_191/fdzdgknr/gzjghgqgg/khyxc/',
+    'https://gzw.cq.gov.cn/zwgk_191/fdzdgknr/gzjghgqgg/jdjc/',
+    'https://gzw.cq.gov.cn/zwgk_191/fdzdgknr/gzjghgqgg/shzr/',
+    'https://gzw.cq.gov.cn/zwgk_191/fdzdgknr/gzjghgqgg/kjcx/',
+    'https://gzw.cq.gov.cn/zwgk_191/fdzdgknr/gzjghgqgg/pxpy/',
+    'https://gzw.cq.gov.cn/zwgk_191/fdzdgknr/zhsw/zfcg/',
+    'https://gzw.cq.gov.cn/zwgk_191/fdzdgknr/zhsw/ddbf/',
+    'https://gzw.cq.gov.cn/zwgk_191/fdzdgknr/jytabljg/rdjyfw/',
+    'https://gzw.cq.gov.cn/zwgk_191/fdzdgknr/jytabljg/zxtafw/',
+    'https://gzw.cq.gov.cn/zwgk_191/zfxxgknb/',
+    'https://gzw.cq.gov.cn/zwgk_191/zfwzgznb/',
+    'https://gzw.cq.gov.cn/ztzl/wzqh/',
+    'https://gzw.cq.gov.cn/ztzl/xx20djsgzxtzxd/',
+    'https://gzw.cq.gov.cn/ztzl/bxgd/',
+    'https://gzw.cq.gov.cn/ztzl/djxxjy/',
+]
+
 class XPathGzwCqGovCnSpider(scrapy.Spider):
     name = '109_gzw_cq_gov_cn'
     site_id = 'gzw.cq.gov.cn'
@@ -240,6 +272,9 @@ class XPathGzwCqGovCnSpider(scrapy.Spider):
     entry_url = 'https://gzw.cq.gov.cn/'
     section_urls = _SECTION_URLS
     start_urls = list(_SECTION_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['cq.gov.cn', '*.cq.gov.cn'],

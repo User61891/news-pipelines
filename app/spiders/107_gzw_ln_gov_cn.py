@@ -222,6 +222,36 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'https://gzw.ln.gov.cn/gzw/wzsy/xglj/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/wzsy/xglj/gwygzw/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/wzsy/xglj/gsgzw/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/wzsy/xglj/yqlj/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/wzsy/xglj/gsgzw40/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/xxgk/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/wzsy/zfxx/zfxxgk/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/xxgk/zfxxgk/xxgkzn/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/xxgk/zfxxgk/xxgkml/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/xxgk/ggzypz/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/gzjg/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/gqdj/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/jlhd/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/jlhd/jqfqfkyjx/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/bsfw/zlxz/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/bsfw/sqml/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/wzsy/tzgg/',
+    'https://gzw.ln.gov.cn/gzw/wzsy/zfxx/zfxxnb/lzyj/bbmgfxwj/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/xxgk/zfxxgk/xxgknb/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/wzsy/zfxx/zfxxgkzd/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/wzsy/zfxx/zfxxnb/ys/js/czys/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/wzsy/zfxx/zfxxnb/ys/js/czys84/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/ztzl/srgczybxgdjsxxjy/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/ztzl/xxxcgcddesjszqhjs89/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/wzsy/sxsm/gqgg/index.shtml',
+    'https://gzw.ln.gov.cn/gzw/wzsy/sxsm/gzjg-gqgg/index.shtml',
+    'https://gzw.ln.gov.cn/',
+]
+
 class XPathGzwLnGovCnSpider(scrapy.Spider):
     name = '107_gzw_ln_gov_cn'
     site_id = 'gzw.ln.gov.cn'
@@ -236,6 +266,9 @@ class XPathGzwLnGovCnSpider(scrapy.Spider):
     entry_url = 'https://gzw.ln.gov.cn/'
     section_urls = list(_SECTION_URLS)
     start_urls = list(_SECTION_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['gzw.ln.gov.cn', '*.gzw.ln.gov.cn', 'ln.gov.cn', '*.ln.gov.cn'],

@@ -183,6 +183,40 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'http://gzw.ah.gov.cn/ahgz/index.html',
+    'http://gzw.ah.gov.cn/hdjl/index.html',
+    'http://gzw.ah.gov.cn/hdjl/zrxx/index.html',
+    'https://gzw.ah.gov.cn/ztzl/zt/index.html',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796711&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43795501&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6717051&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796681&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796631&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796551&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6717061&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6717581&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796641&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796671&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796581&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796591&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796601&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796611&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796691&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6716331&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6716341&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6716351&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6716361&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6716371&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6716381&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6717701&action=list',
+    'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6717711&action=list',
+    'https://gzw.ah.gov.cn/hdjl/zjdc/index.html',
+    'https://gzw.ah.gov.cn/hdjl/zxft/index.html',
+    'https://gzw.ah.gov.cn/hdjl/dwzsk/index.html',
+    'https://gzw.ah.gov.cn/public/column/7031?type=3&action=list',
+]
+
 class XPathGzwAhGovCnSpider(scrapy.Spider):
     name = '076_gzw_ah_gov_cn'
     site_id = 'gzw.ah.gov.cn'
@@ -211,6 +245,9 @@ class XPathGzwAhGovCnSpider(scrapy.Spider):
         'http://gzw.ah.gov.cn/ssqy/qyzp/index.html',
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['ah.gov.cn', '*.ah.gov.cn'],

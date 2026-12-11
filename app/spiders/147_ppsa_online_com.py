@@ -214,10 +214,44 @@ def _month_to_publish_date(month):
     return f"{year:04d}-{number:02d}-01"
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.ppsa-online.com/buyers-guide',
+    'https://www.ppsa-online.com/conference',
+    'https://www.ppsa-online.com/webinar',
+    'https://www.ppsa-online.com/papers',
+    'https://www.ppsa-online.com/ypp',
+    'https://www.ppsa-online.com/golf',
+    'https://www.ppsa-online.com/calendar',
+    'https://www.ppsa-online.com/joining-ppsa',
+    'https://www.ppsa-online.com/publications',
+    'https://www.ppsa-online.com/case-studies',
+    'https://www.ppsa-online.com/terminology',
+    'https://www.ppsa-online.com/buyers-guide/pig-mand_Mandrel-Pigs',
+    'https://www.ppsa-online.com/buyers-guide/pig-sphere_Spheres',
+    'https://www.ppsa-online.com/buyers-guide/pig-foam_Foam-Pigs',
+    'https://www.ppsa-online.com/buyers-guide/pig-hyp_Hyperbaric-Spheres',
+    'https://www.ppsa-online.com/buyers-guide/pig-cast_Solid-Cast-Pigs',
+    'https://www.ppsa-online.com/buyers-guide/comp-trapbarrel_Pig-Trap-barrel',
+    'https://www.ppsa-online.com/buyers-guide/comp-stees_Sphere-Flow-Tees',
+    'https://www.ppsa-online.com/buyers-guide/comp-traps_Pig-Sphere-Traps',
+    'https://www.ppsa-online.com/buyers-guide/comp-valves_Pig-Valves',
+    'https://www.ppsa-online.com/buyers-guide/comp-div_Diverters',
+    'https://www.ppsa-online.com/buyers-guide/comp-conv_Convergers-Wyes',
+    'https://www.ppsa-online.com/buyers-guide/comp-slift_Sphere-Lifters',
+    'https://www.ppsa-online.com/buyers-guide/serv-test_Testing',
+    'https://www.ppsa-online.com/buyers-guide/serv-cleangen_Cleaning-General',
+    'https://www.ppsa-online.com/buyers-guide/serv-decom_Decommissioning',
+    'https://www.ppsa-online.com/buyers-guide/serv-dry_Drying',
+    'https://www.ppsa-online.com/buyers-guide/serv-hottap_Hot-Tapping',
+    'https://www.ppsa-online.com/buyers-guide/serv-comm_Commissioning',
+    'https://www.ppsa-online.com/buyers-guide/serv-gel_Gel-Pigging',
+    'https://www.ppsa-online.com/buyers-guide/serv-rep_Pipeline-Repair',
+]
+
 class XPathPpsaOnlineComSpider(scrapy.Spider):
     name = '147_ppsa_online_com'
     site_id = 'ppsa-online.com'
-    site_name = 'ppsa-online.com'
+    site_name = '清管产品与服务协会'
     site_type = 'inspect'
     language = 'en'
     source_title = 'ppsa-online.com'
@@ -228,6 +262,9 @@ class XPathPpsaOnlineComSpider(scrapy.Spider):
     entry_url = 'https://www.ppsa-online.com/'
     section_urls = [_NEWSLETTER_URL]
     start_urls = [_NEWSLETTER_URL]
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['ppsa-online.com', '*.ppsa-online.com'],

@@ -213,6 +213,34 @@ def _pruned_copy(node):
     return scrapy.Selector(root=clone)
 
 
+_SYNCED_SECTION_URLS = [
+    'http://gzw.gd.gov.cn/hdjlpt',
+    'https://gzw.gd.gov.cn/tzgg/',
+    'https://gzw.gd.gov.cn/gzyw/',
+    'https://gzw.gd.gov.cn/dsgz/',
+    'https://gzw.gd.gov.cn/qydt/',
+    'https://gzw.gd.gov.cn/dfjs/',
+    'https://gzw.gd.gov.cn/zcfg/',
+    'https://gzw.gd.gov.cn/zcjd/',
+    'https://gzw.gd.gov.cn/xwfbh/',
+    'https://gzw.gd.gov.cn/ywzsk/',
+    'https://gzw.gd.gov.cn/jcgk/',
+    'https://gzw.gd.gov.cn/zxgk/',
+    'https://gzw.gd.gov.cn/glgk/',
+    'https://gzw.gd.gov.cn/fwgk/',
+    'https://gzw.gd.gov.cn/jggk/',
+    'https://gzw.gd.gov.cn/zwgk/sjfb/',
+    'https://gzw.gd.gov.cn/zwgk/ygzw/',
+    'https://gzw.gd.gov.cn/gzndbg/',
+    'https://gzw.gd.gov.cn/czyjs/',
+    'https://gzw.gd.gov.cn/tjsj/',
+    'https://gzw.gd.gov.cn/zdxm/',
+    'https://gzw.gd.gov.cn/czyzb/',
+    'https://gzw.gd.gov.cn/yjkh/',
+    'https://gzw.gd.gov.cn/jshdt/',
+    'https://gzw.gd.gov.cn/rmxx/',
+]
+
 class XPathGzwGdGovCnSpider(scrapy.Spider):
     name = "081_gzw_gd_gov_cn"
     site_id = "gzw.gd.gov.cn"
@@ -277,6 +305,9 @@ class XPathGzwGdGovCnSpider(scrapy.Spider):
         "https://gzw.gd.gov.cn/222/index.html",         # 节气话国企
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ["gzw.gd.gov.cn"],

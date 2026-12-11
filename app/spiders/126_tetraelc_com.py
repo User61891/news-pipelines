@@ -245,7 +245,7 @@ def _normalize_epoch(value):
 class XPathTetraelcComSpider(scrapy.Spider):
     name = '126_tetraelc_com'
     site_id = 'tetraelc.com'
-    site_name = 'tetraelc.com'
+    site_name = '天创机器人'
     site_type = 'robot'
     language = 'zh-CN'
     source_title = 'tetraelc.com'

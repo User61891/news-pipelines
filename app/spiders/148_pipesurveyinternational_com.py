@@ -278,10 +278,14 @@ def _normalize_date(value):
     return ""
 
 
+_SYNCED_SECTION_URLS = [
+    'http://www.pipesurveyinternational.com/en/news/',
+]
+
 class XPathPipesurveyinternationalComSpider(scrapy.Spider):
     name = '148_pipesurveyinternational_com'
     site_id = 'pipesurveyinternational.com'
-    site_name = 'pipesurveyinternational.com'
+    site_name = '管道测量国际'
     site_type = 'inspect'
     language = 'en'
     source_title = 'pipesurveyinternational.com'
@@ -292,6 +296,9 @@ class XPathPipesurveyinternationalComSpider(scrapy.Spider):
     entry_url = 'https://pipesurveyinternational.com/en/'
     section_urls = [_EN_NEWS_URL, _ES_NEWS_URL]
     start_urls = [_EN_NEWS_URL, _ES_NEWS_URL]
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['pipesurveyinternational.com', '*.pipesurveyinternational.com'],

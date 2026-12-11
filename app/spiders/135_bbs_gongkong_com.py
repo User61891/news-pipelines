@@ -207,10 +207,26 @@ def _strip_boilerplate(html_fragment):
         return html_fragment
 
 
+_SYNCED_SECTION_URLS = [
+    'http://bbs.gongkong.com/',
+    'http://bbs.gongkong.com/NewestUpdate.htm',
+    'http://bbs.gongkong.com/NewestTopic.htm',
+    'http://bbs.gongkong.com/NewestOptimization.htm',
+    'http://bbs.gongkong.com/NewestEssence.htm',
+    'http://bbs.gongkong.com/NewestResort.htm',
+    'http://www.gongkong.com/news/list/0_1.html',
+    'http://www.gongkong.com/news/list/1_1.html',
+    'http://www.gongkong.com/news/list/2_1.html',
+    'http://www.gongkong.com/news/list/6_1.html',
+    'http://www.gongkong.com/Manufacturing/Consult',
+    'http://www.gongkong.com/Manufacturing/Policy',
+    'http://www.gongkong.com/Manufacturing/Example',
+]
+
 class XPathBbsGongkongComSpider(scrapy.Spider):
     name = '135_bbs_gongkong_com'
     site_id = 'bbs.gongkong.com'
-    site_name = 'bbs.gongkong.com'
+    site_name = '工控论坛'
     site_type = 'elec'
     language = 'zh-CN'
     source_title = 'bbs.gongkong.com'
@@ -231,6 +247,9 @@ class XPathBbsGongkongComSpider(scrapy.Spider):
         'https://bbs.gongkong.com/NewestScore.htm',       # 最新悬赏
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['gongkong.com', '*.gongkong.com'],

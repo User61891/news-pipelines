@@ -177,6 +177,19 @@ def _canonicalize(url):
     )
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.mca.gov.cn/n152/n162/index.html',
+    'https://www.mca.gov.cn/n152/n170/index.html',
+    'https://www.mca.gov.cn/n156/n2679/index.html',
+    'https://www.mca.gov.cn/n156/n188/index.html',
+    'https://www.mca.gov.cn/gdnps/pc/index.jsp?mtype=1',
+    'https://www.mca.gov.cn/gdnps/pc/index.jsp?mtype=4',
+    'https://www.mca.gov.cn/gdnps/pc/gzk/index.jsp',
+    'https://www.mca.gov.cn/gdnps/pc/gfxwj/index.jsp',
+    'https://www.mca.gov.cn/gdnps/pc/index.jsp?mtype=6',
+    'https://www.mca.gov.cn/gdnps/pc/index.jsp?mtype=7',
+]
+
 class XPathXxgkMcaGovCnSpider(scrapy.Spider):
     name = '088_xxgk_mca_gov_cn'
     site_id = 'www.mca.gov.cn'
@@ -198,6 +211,9 @@ class XPathXxgkMcaGovCnSpider(scrapy.Spider):
         'https://www.mca.gov.cn/n152/n168/index.html',  # 地方动态
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['mca.gov.cn', '*.mca.gov.cn'],
@@ -439,6 +455,26 @@ class XPathXxgkMcaGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     def _is_article(self, url):

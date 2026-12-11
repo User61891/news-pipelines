@@ -167,7 +167,7 @@ def _normalize_url(url, keep_query=True):
 class XPathOnstreamPipelineComSpider(scrapy.Spider):
     name = '149_onstream_pipeline_com'
     site_id = 'onstream-pipeline.com'
-    site_name = 'onstream-pipeline.com'
+    site_name = '昂斯特林管道'
     site_type = 'inspect'
     language = 'en'
     source_title = 'onstream-pipeline.com'

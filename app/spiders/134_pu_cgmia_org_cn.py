@@ -230,6 +230,13 @@ def _page_url(section_url, page):
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(pairs, doseq=True), ""))
 
 
+_SYNCED_SECTION_URLS = [
+    'https://pu.cgmia.org.cn/Association/Index',
+    'https://pu.cgmia.org.cn/MemberShop/Index?MemberID=2793',
+    'https://pu.cgmia.org.cn/Exhibitions/ExhibitionsList/4',
+    'https://pu.cgmia.org.cn/Exhibitions/ExhibitionsList/3',
+]
+
 class XPathPuCgmiaOrgCnSpider(scrapy.Spider):
     name = '134_pu_cgmia_org_cn'
     site_id = 'pu.cgmia.org.cn'
@@ -253,6 +260,9 @@ class XPathPuCgmiaOrgCnSpider(scrapy.Spider):
         'https://pu.cgmia.org.cn/Exhibitions/Index',     # 会议展览
     ]
     start_urls = [*section_urls, entry_url]
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['cgmia.org.cn', '*.cgmia.org.cn'],
@@ -508,6 +518,26 @@ class XPathPuCgmiaOrgCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     def _extract_author(self, response):

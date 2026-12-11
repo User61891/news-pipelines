@@ -225,6 +225,30 @@ def _strip_boilerplate(html_fragment):
         return html_fragment
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.mem.gov.cn/xw/',
+    'https://www.mem.gov.cn/gk/',
+    'https://www.mem.gov.cn/gk/zfxxgkpt/',
+    'https://www.mem.gov.cn/gk/sgcc/',
+    'https://www.mem.gov.cn/fw/flfgbz/',
+    'https://www.mem.gov.cn/fw/yajzjxzxk/',
+    'https://www.mem.gov.cn/fw/dzzz/',
+    'https://www.mem.gov.cn/hd/',
+    'https://www.mem.gov.cn/hd/gzly/',
+    'https://www.mem.gov.cn/hd/tsjb/',
+    'https://www.mem.gov.cn/dj/',
+    'https://www.mem.gov.cn/gk/sgcc/tbzdsgdcbg/',
+    'https://www.mem.gov.cn/gk/tzgg/yjglbgg/',
+    'https://www.mem.gov.cn/fw/flfgbz/fg/',
+    'https://www.mem.gov.cn/fw/flfgbz/gfxwj/',
+    'https://www.mem.gov.cn/fw/flfgbz/bz/bzgg/',
+    'https://www.mem.gov.cn/fw/flfgbz/bz/bzwb/',
+    'https://www.mem.gov.cn/shjyfw/tzgg_3324/',
+    'https://www.mem.gov.cn/shjyfw/dwfc/',
+    'https://www.mem.gov.cn/fw/yajzjxzxk/zjxzxksxbljg/',
+    'https://www.mem.gov.cn/fw/jsxx/lssdwhpsg/',
+]
+
 class XPathMemGovCnSpider(scrapy.Spider):
     name = '083_mem_gov_cn'
     site_id = 'mem.gov.cn'
@@ -280,6 +304,9 @@ class XPathMemGovCnSpider(scrapy.Spider):
         'https://www.mem.gov.cn/kp/yjkpcg/',  # 应急科普场馆
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['mem.gov.cn', '*.mem.gov.cn'],

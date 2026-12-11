@@ -156,7 +156,7 @@ def _date_from_url(url):
 class ApaComAuSpider(scrapy.Spider):
     name = '021_apa_com_au'
     site_id = 'apa.com.au'
-    site_name = 'APA Group'
+    site_name = 'APA集团'
     site_type = 'pipe'
     language = 'en'
     source_title = 'APA Group'
@@ -165,7 +165,12 @@ class ApaComAuSpider(scrapy.Spider):
     source_site = 'https://www.apa.com.au/'
     allowed_domains = ['apa.com.au']
     entry_url = 'https://www.apa.com.au/'
-    section_urls = ['https://www.apa.com.au/sitemap.xml']
+    section_urls = [
+        'https://www.apa.com.au/related-sites/',
+        'https://www.apa.com.au/news/transmission-industry-insights/',
+        'https://www.apa.com.au/news/case-studies/',
+        'https://www.apa.com.au/news/asx-and-media-releases/',
+    ]
     start_urls = ['https://www.apa.com.au/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -210,14 +215,15 @@ class ApaComAuSpider(scrapy.Spider):
                 if sub:
                     yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for loc in selector.xpath("//*[local-name()='url']/*[local-name()='loc']/text()").getall():
-            url = loc.strip()
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
             if not url or url in self._seen:
                 continue
             self._seen.add(url)
             if self._excluded(url) or not self._is_detail(url):
                 continue
-            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url})
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
 
     def _excluded(self, url):
         return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
@@ -239,6 +245,8 @@ class ApaComAuSpider(scrapy.Spider):
         content_md = html_to_markdown(content_html, url)
         images = html_images(content_html, url)
         date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
         section = self._section_for(url)
         yield {
             "title": title[:300],

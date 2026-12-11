@@ -170,6 +170,19 @@ def _drop_nodes(node, xpath):
             parent.remove(root)
 
 
+_SYNCED_SECTION_URLS = [
+    'http://www.mof.gov.cn/zhengwuxinxi/caizhengxinwen/index.htm',
+    'http://www.mof.gov.cn/gkml/bulinggonggao/czbl/',
+    'http://www.mof.gov.cn/gkml/bulinggonggao/czbgg/',
+    'http://www.mof.gov.cn/gkml/caizhengwengao/',
+    'http://www.mof.gov.cn/gkml/tianbanli/2025jytafwgk/rddbjyfwgk/',
+    'http://www.mof.gov.cn/zhengwuxinxi/redianzhuanti/quanguocaizhengshouzhiqingkuang/',
+    'http://www.mof.gov.cn/zhengwuxinxi/caijingshidian/renminwang/',
+    'http://www.mof.gov.cn/zhengwuxinxi/caijingshidian/cjzylm/',
+    'http://www.mof.gov.cn/gkml/tianbanli/2026jytafwgk/rddbjyfwgk/',
+    'http://www.mof.gov.cn/',
+]
+
 class XPathMofGovCnSpider(scrapy.Spider):
     name = '105_mof_gov_cn'
     site_id = 'mof.gov.cn'
@@ -197,6 +210,9 @@ class XPathMofGovCnSpider(scrapy.Spider):
         'http://www.mof.gov.cn/gkml/caizhengshuju/',
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['mof.gov.cn', '*.mof.gov.cn'],

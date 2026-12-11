@@ -156,7 +156,7 @@ def _date_from_url(url):
 class TcenergyComSpider(scrapy.Spider):
     name = '035_tcenergy_com'
     site_id = 'tcenergy.com'
-    site_name = 'TC Energy Corp'
+    site_name = 'TC能源'
     site_type = 'pipe'
     language = 'en'
     source_title = 'TC Energy Corp'
@@ -165,7 +165,20 @@ class TcenergyComSpider(scrapy.Spider):
     source_site = 'https://www.tcenergy.com/'
     allowed_domains = ['tcenergy.com']
     entry_url = 'https://www.tcenergy.com/'
-    section_urls = ['https://www.tcenergy.com/sitemap.xml']
+    section_urls = [
+        'https://www.tcenergy.com/stories/',
+        'https://www.tcenergy.com/operations/natural-gas/',
+        'https://www.tcenergy.com/operations/maps/',
+        'https://www.tcenergy.com/operations/maps/natural-gas/',
+        'https://www.tcenergy.com/community-giving/build-strong/',
+        'https://www.tcenergy.com/community-giving/apply-for-funding/',
+        'https://www.tcenergy.com/community-giving/scholarships/',
+        'https://www.tcenergy.com/newsroom/news-releases/',
+        'https://www.tcenergy.com/newsroom/statements/',
+        'https://www.tcenergy.com/newsroom/photos-and-videos/',
+        'https://www.tcenergy.com/announcements/',
+        'https://www.tcenergy.com/news-and-events/',
+    ]
     start_urls = ['https://www.tcenergy.com/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -210,14 +223,15 @@ class TcenergyComSpider(scrapy.Spider):
                 if sub:
                     yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for loc in selector.xpath("//*[local-name()='url']/*[local-name()='loc']/text()").getall():
-            url = loc.strip()
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
             if not url or url in self._seen:
                 continue
             self._seen.add(url)
             if self._excluded(url) or not self._is_detail(url):
                 continue
-            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url})
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
 
     def _excluded(self, url):
         return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
@@ -239,6 +253,8 @@ class TcenergyComSpider(scrapy.Spider):
         content_md = html_to_markdown(content_html, url)
         images = html_images(content_html, url)
         date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
         section = self._section_for(url)
         yield {
             "title": title[:300],

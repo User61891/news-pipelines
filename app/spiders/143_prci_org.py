@@ -198,10 +198,17 @@ def _prune_content(node):
     return el
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.prci.org/events#conferences',
+    'https://www.prci.org/prci-academy/',
+    'https://www.prci.org/',
+    'https://prci.org/research-report-library/',
+]
+
 class XPathPrciOrgSpider(scrapy.Spider):
     name = '143_prci_org'
     site_id = 'prci.org'
-    site_name = 'prci.org'
+    site_name = '国际管道研究委员会'
     site_type = 'ip'
     language = 'en'
     source_title = 'prci.org'
@@ -218,6 +225,9 @@ class XPathPrciOrgSpider(scrapy.Spider):
         'https://prci.org/news-and-info/',
         'https://prci.org/category/news-and-media/',
     ]
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['prci.org', '*.prci.org'],

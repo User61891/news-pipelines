@@ -232,10 +232,14 @@ def _clean_article_html(html_fragment):
     return clean_html, plain_text
 
 
+_SYNCED_SECTION_URLS = [
+    'http://www.autofg.com/news/',
+]
+
 class XPathAutofgComSpider(scrapy.Spider):
     name = '139_autofg_com'
     site_id = 'autofg.com'
-    site_name = 'autofg.com'
+    site_name = '自动化网'
     site_type = 'elec'
     language = 'zh-CN'
     source_title = 'autofg.com'
@@ -246,6 +250,9 @@ class XPathAutofgComSpider(scrapy.Spider):
     entry_url = NEWS_INDEX_URL
     section_urls = SECTION_URLS
     start_urls = SECTION_URLS
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['autofg.com', '*.autofg.com'],

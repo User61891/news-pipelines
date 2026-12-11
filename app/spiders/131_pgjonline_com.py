@@ -333,6 +333,20 @@ def _clean_fragment(html_fragment):
     return roots[0].get() if roots else ""
 
 
+_SYNCED_SECTION_URLS = [
+    'https://pgjonline.com/topics/technologyrd#',
+    'https://pgjonline.com/pages/e-newsletter-sign-up',
+    'https://pgjonline.com/resources/webcasts#',
+    'https://pgjonline.com/resources/whitepapers#',
+    'https://pgjonline.com/podcasts',
+    'https://pgjonline.com/special-reports#',
+    'https://pgjonline.com/resources/videos',
+    'https://pgjonline.com/events',
+    'https://pgjonline.com/sitemap.xml',
+    'https://pgjonline.com/topics/business-news',
+    'https://pgjonline.com/topics/company-news',
+]
+
 class XPathPgjonlineComSpider(scrapy.Spider):
     name = "131_pgjonline_com"
     site_id = "pgjonline.com"
@@ -347,6 +361,9 @@ class XPathPgjonlineComSpider(scrapy.Spider):
     entry_url = "https://pgjonline.com"
     section_urls = list(SECTION_NAMES)
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ["pgjonline.com", "*.pgjonline.com"],

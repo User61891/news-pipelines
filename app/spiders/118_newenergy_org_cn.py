@@ -193,6 +193,42 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'http://www.newenergy.org.cn',
+    'http://newenergy.giec.cas.cn/tyn/',
+    'http://newenergy.giec.cas.cn/fn/',
+    'http://newenergy.giec.cas.cn/swzn/',
+    'http://newenergy.giec.cas.cn/hynxsdtrqshw/',
+    'http://newenergy.giec.cas.cn/xsdt/',
+    'http://newenergy.giec.cas.cn/cpyjs_15721/',
+    'http://newenergy.giec.cas.cn/zcfg/',
+    'http://newenergy.giec.cas.cn/jnjp/',
+    'http://newenergy.giec.cas.cn/cyxx/',
+    'http://newenergy.giec.cas.cn/hzxx/',
+    'http://newenergy.giec.cas.cn/zhdt/',
+    'http://newenergy.giec.cas.cn/zhjs/',
+    'http://newenergy.giec.cas.cn/xnyjz/yjdt/',
+    'http://newenergy.giec.cas.cn/tyn/jrjj/',
+    'http://newenergy.giec.cas.cn/tyn/gfdt/',
+    'http://newenergy.giec.cas.cn/tyn/grdt/',
+    'http://newenergy.giec.cas.cn/tyn/jcyy/',
+    'http://newenergy.giec.cas.cn/tyn/xydt/',
+    'http://newenergy.giec.cas.cn/tyn/hzxx_15703/',
+    'http://newenergy.giec.cas.cn/tyn/cpyjs/',
+    'http://newenergy.giec.cas.cn/fn/jrjj_15706/',
+    'http://newenergy.giec.cas.cn/fn/fndt/',
+    'http://newenergy.giec.cas.cn/fn/cydt/',
+    'http://newenergy.giec.cas.cn/fn/fnzy/',
+    'http://newenergy.giec.cas.cn/fn/cpyjs_15710/',
+    'http://newenergy.giec.cas.cn/swzn/jrjj_15712/',
+    'http://newenergy.giec.cas.cn/swzn/xydt_15713/',
+    'http://newenergy.giec.cas.cn/swzn/swrl/',
+    'http://newenergy.giec.cas.cn/swzn/swzfd/',
+    'http://newenergy.giec.cas.cn/swzn/jcyy_15716/',
+    'http://newenergy.giec.cas.cn/swzn/cp/',
+    'http://newenergy.giec.cas.cn/swzn/js/',
+]
+
 class XPathNewenergyOrgCnSpider(scrapy.Spider):
     name = '118_newenergy_org_cn'
     site_id = 'newenergy.org.cn'
@@ -243,6 +279,9 @@ class XPathNewenergyOrgCnSpider(scrapy.Spider):
         'http://www.newenergy.org.cn/swzn/js/',
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     # 栏目名取自各栏目页真实 <title>（如“光伏动态----中国新能源网”）。
     section_categories = {

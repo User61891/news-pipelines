@@ -249,6 +249,36 @@ def _normalize_url(url, section=False):
     return urlunsplit(("https", netloc, path, query, ""))
 
 
+_SYNCED_SECTION_URLS = [
+    'https://sxgz.shaanxi.gov.cn/hdjl/zwxmt/',
+    'https://sxgz.shaanxi.gov.cn/zfxxgk/',
+    'https://sxgz.shaanxi.gov.cn/sy/zwjjjcz/',
+    'https://sxgz.shaanxi.gov.cn/hdjl/',
+    'https://sxgz.shaanxi.gov.cn/sy/yw/',
+    'https://sxgz.shaanxi.gov.cn/hdjl/govmsgbox/',
+    'https://sxgz.shaanxi.gov.cn/hdjl/opinion/',
+    'https://sxgz.shaanxi.gov.cn/sy/gqzc/',
+    'https://sxgz.shaanxi.gov.cn/zfxxgk/fdzdgk/',
+    'https://sxgz.shaanxi.gov.cn/zfxxgk/zc/qtwj/',
+    'https://sxgz.shaanxi.gov.cn/zfxxgk/fdzdgk/rsxx/rm/',
+    'https://sxgz.shaanxi.gov.cn/zfxxgk/fdzdgk/ysjs/',
+    'https://sxgz.shaanxi.gov.cn/zfxxgk/fdzdgk/jyta/',
+    'https://sxgz.shaanxi.gov.cn/zfxxgk/fdzdgk/ssqyjjyxqk/',
+    'https://sxgz.shaanxi.gov.cn/zfxxgk/zfxxgknb/',
+    'https://sxgz.shaanxi.gov.cn/sy/ztzl/srxxgcxjpdjsx/',
+    'https://sxgz.shaanxi.gov.cn/sy/ztzl/ddesjwzqhjsxxzl/',
+    'https://sxgz.shaanxi.gov.cn/sy/ztzl/shgzgqgg/',
+    'https://sxgz.shaanxi.gov.cn/sy/ztzl/gzxtqgwmdwfczb/',
+    'https://sxgz.shaanxi.gov.cn/sy/ztzl/sgzxtqgwmdwtmdw/',
+    'https://sxgz.shaanxi.gov.cn/sy/ztzl/dzbbzhgfhjsyxal/',
+    'https://sxgz.shaanxi.gov.cn/sy/ztzl/cseskxjdlfjpxp/',
+    'https://sxgz.shaanxi.gov.cn/sy/ztzl/zwmfcsgzbg/',
+    'https://sxgz.shaanxi.gov.cn/sy/szfxx/',
+    'https://sxgz.shaanxi.gov.cn/zfxxgk/fdzdgk/zdly/',
+    'https://sxgz.shaanxi.gov.cn/zfxxgk/fdzdgk/zfwzgzndbb/',
+    'https://sxgz.shaanxi.gov.cn/sy/ztzl/sgzwxtqyqxldmffc/',
+]
+
 class XPathSxgzShaanxiGovCnSpider(scrapy.Spider):
     name = "110_sxgz_shaanxi_gov_cn"
     site_id = "sxgz.shaanxi.gov.cn"
@@ -263,6 +293,9 @@ class XPathSxgzShaanxiGovCnSpider(scrapy.Spider):
     entry_url = _ENTRY_URL
     section_urls = list(_SECTION_URLS)
     start_urls = [_ENTRY_URL, *_SECTION_URLS]
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     # 站点真实 URL 规则，由 _is_article 读取（避免声明了却无人消费的死配置）。
     article_url_pattern = _ARTICLE_URL_RE
@@ -534,6 +567,26 @@ class XPathSxgzShaanxiGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     def _on_error(self, failure):

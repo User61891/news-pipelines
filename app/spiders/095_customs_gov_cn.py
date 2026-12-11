@@ -221,6 +221,10 @@ def _strip_boilerplate(html_fragment):
         return html_fragment
 
 
+_SYNCED_SECTION_URLS = [
+    'http://www.customs.gov.cn/',
+]
+
 class XPathCustomsGovCnSpider(scrapy.Spider):
     name = '095_customs_gov_cn'
     site_id = 'customs.gov.cn'
@@ -251,6 +255,9 @@ class XPathCustomsGovCnSpider(scrapy.Spider):
         'http://www.customs.gov.cn/customs/302452/302329/zjz/index.html',  # 意见征集
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['customs.gov.cn', '*.customs.gov.cn'],

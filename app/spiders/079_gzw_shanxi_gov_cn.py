@@ -169,6 +169,36 @@ def _dedupe_key(url):
     return key
 
 
+_SYNCED_SECTION_URLS = [
+    'http://gzw.shanxi.gov.cn/jgqyml/',
+    'http://gzw.shanxi.gov.cn/xxgk/',
+    'http://gzw.shanxi.gov.cn/gzcy/',
+    'http://gzw.shanxi.gov.cn/xxgk/fdzdgknr/',
+    'http://gzw.shanxi.gov.cn/xxgk/ssqyxxgk/',
+    'http://gzw.shanxi.gov.cn/zxhrdgz/',
+    'http://gzw.shanxi.gov.cn/bsxt/gpjzsctsjb/',
+    'http://gzw.shanxi.gov.cn/wzxg/nmgwqdh/',
+    'https://gzw.shanxi.gov.cn/xwfb/gzyw/',
+    'https://gzw.shanxi.gov.cn/xwfb/szdt/',
+    'https://gzw.shanxi.gov.cn/xwfb/tzgg/',
+    'https://gzw.shanxi.gov.cn/xwfb/wbjy/',
+    'https://gzw.shanxi.gov.cn/xwfb/rcgz/',
+    'https://gzw.shanxi.gov.cn/xwfb/qydj/',
+    'https://gzw.shanxi.gov.cn/xwfb/qyfz/',
+    'https://gzw.shanxi.gov.cn/zxhrdgz/fzyd/zywj/',
+    'https://gzw.shanxi.gov.cn/zxhrdgz/fzyd/qyfzdt/',
+    'https://gzw.shanxi.gov.cn/zxhrdgz/aqschyjgl/',
+    'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/aztfl/gfxwj/',
+    'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/aztfl/gzdt_5397/',
+    'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/aztfl/jytabl/',
+    'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/aztfl/czxx/czyjs_5403/',
+    'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/atcfl/ww/',
+    'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/atcfl/wh/',
+    'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/atcfl/qt/',
+    'https://gzw.shanxi.gov.cn/xxgk/gknb/',
+    'http://gzw.shanxi.gov.cn/',
+]
+
 class XPathGzwShanxiGovCnSpider(scrapy.Spider):
     name = '079_gzw_shanxi_gov_cn'
     site_id = 'gzw.shanxi.gov.cn'
@@ -207,6 +237,9 @@ class XPathGzwShanxiGovCnSpider(scrapy.Spider):
         'http://gzw.shanxi.gov.cn/zxhrdgz/xxgcxjpdjsx/xtdt/',
     ]
     start_urls = section_urls
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['shanxi.gov.cn', '*.shanxi.gov.cn'],

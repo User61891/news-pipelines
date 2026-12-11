@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/release/\d{4}/\d{1,2}/\d{6}(?:-\d+)?\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathJfeSteelCoJpSpider(scrapy.Spider):
     name = '011_jfe_steel_co_jp'
     site_id = 'jfe-steel.co.jp'
-    site_name = 'JFE Steel Corporation'
+    site_name = 'JFE钢铁'
     site_type = 'tech'
     language = 'en'
     source_title = 'JFE Steel Corporation'
@@ -137,7 +137,28 @@ class XPathJfeSteelCoJpSpider(scrapy.Spider):
     source_site = 'http://www.jfe-steel.co.jp/en/index.html'
     allowed_domains = ['jfe-steel.co.jp']
     entry_url = 'http://www.jfe-steel.co.jp/en/index.html'
-    section_urls = ['http://www.jfe-steel.co.jp/en/index.html']
+    section_urls = [
+        'http://www.jfe-steel.co.jp/sitemap.html',
+        'http://www.jfe-steel.co.jp/release/index.html',
+        'http://www.jfe-steel.co.jp/millsheet.html',
+        'http://www.jfe-steel.co.jp/en/index.html',
+        'https://www.jfe-steel.co.jp/en/release/2026.html',
+        'https://www.jfe-steel.co.jp/en/release/2025.html',
+        'https://www.jfe-steel.co.jp/en/release/2024.html',
+        'https://www.jfe-steel.co.jp/en/release/2023.html',
+        'https://www.jfe-steel.co.jp/en/release/2022.html',
+        'https://www.jfe-steel.co.jp/en/release/2021.html',
+        'https://www.jfe-steel.co.jp/en/release/2020.html',
+        'https://www.jfe-steel.co.jp/en/release/2019.html',
+        'https://www.jfe-steel.co.jp/en/release/2018.html',
+        'https://www.jfe-steel.co.jp/en/release/2017.html',
+        'https://www.jfe-steel.co.jp/en/release/2016.html',
+        'https://www.jfe-steel.co.jp/en/release/2015.html',
+        'https://www.jfe-steel.co.jp/en/release/2014.html',
+        'https://www.jfe-steel.co.jp/en/release/2013.html',
+        'https://www.jfe-steel.co.jp/en/release/2012.html',
+        'https://www.jfe-steel.co.jp/en/research/report.html',
+    ]
     start_urls = ['http://www.jfe-steel.co.jp/en/index.html']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -147,6 +168,7 @@ class XPathJfeSteelCoJpSpider(scrapy.Spider):
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['jfe-steel.co.jp', '*.jfe-steel.co.jp'],
+        "CURL_CFFI_HOSTS": ['jfe-steel.co.jp', '*.jfe-steel.co.jp'],
         "LOG_LEVEL": "INFO",
         "ROBOTSTXT_OBEY": True,
         "CONCURRENT_REQUESTS": 8,
@@ -248,11 +270,14 @@ class XPathJfeSteelCoJpSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +301,24 @@ class XPathJfeSteelCoJpSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

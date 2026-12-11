@@ -401,6 +401,10 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.ne21.com/news/',
+]
+
 class XPathNe21ComSpider(scrapy.Spider):
     name = '114_ne21_com'
     site_id = 'ne21.com'
@@ -417,6 +421,9 @@ class XPathNe21ComSpider(scrapy.Spider):
     start_urls = [
         _SEARCH_PAGE_URL.format(catid=catid, page=1) for _name, catid in _SECTIONS
     ]
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['ne21.com', '*.ne21.com'],

@@ -225,10 +225,35 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'http://www.nengyuanjie.net/series/youqi.html',
+    'http://www.nengyuanjie.net/series/meitan.html',
+    'http://www.nengyuanjie.net/series/huodian.html',
+    'http://www.nengyuanjie.net/series/dianwang.html',
+    'http://www.nengyuanjie.net/series/chuneng.html',
+    'http://www.nengyuanjie.net/series/jieneng.html',
+    'http://www.nengyuanjie.net/series/huanbao.html',
+    'http://www.nengyuanjie.net/series/hedian.html',
+    'http://www.nengyuanjie.net/series/fengdian.html',
+    'http://www.nengyuanjie.net/series/guangfu.html',
+    'http://www.nengyuanjie.net/series/guangre.html',
+    'http://www.nengyuanjie.net/series/shuidian.html',
+    'http://www.nengyuanjie.net/series/nengyuanhulianwang.html',
+    'http://www.nengyuanjie.net/series/xinnengyuanqiche.html',
+    'http://www.nengyuanjie.net/series/nengyuanjinrong.html',
+    'http://www.nengyuanjie.net/series/qingneng.html',
+    'https://www.nengyuanjie.net/',
+    'https://www.nengyuanjie.net/tag/105.html',
+    'https://www.nengyuanjie.net/tag/106.html',
+    'https://www.nengyuanjie.net/tag/145.html',
+    'https://www.nengyuanjie.net/tag/260.html',
+    'https://www.nengyuanjie.net/tag/296.html',
+]
+
 class XPathNengyuanjieNetSpider(scrapy.Spider):
     name = '116_nengyuanjie_net'
     site_id = 'nengyuanjie.net'
-    site_name = 'nengyuanjie.net'
+    site_name = '能源界'
     site_type = 'energy'
     language = 'zh-CN'
     source_title = 'nengyuanjie.net'
@@ -239,6 +264,9 @@ class XPathNengyuanjieNetSpider(scrapy.Spider):
     entry_url = 'https://www.nengyuanjie.net/'
     section_urls = list(_SECTION_URLS)
     start_urls = list(_SECTION_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['nengyuanjie.net', '*.nengyuanjie.net'],

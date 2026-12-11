@@ -59,7 +59,7 @@ def _json_date_ms(value):
 class XPathSnamItSpider(scrapy.Spider):
     name = '034_snam_it'
     site_id = 'snam.it'
-    site_name = 'Snam SpA'
+    site_name = '斯纳姆'
     site_type = 'pipe'
     language = 'en'
     source_title = 'Snam SpA'
@@ -68,7 +68,13 @@ class XPathSnamItSpider(scrapy.Spider):
     source_site = 'https://www.snam.it/en/home.html'
     allowed_domains = ['snam.it']
     entry_url = 'https://www.snam.it/en/home.html'
-    section_urls = ['https://www.snam.it/en/home.html']
+    section_urls = [
+        'https://www.snam.it/en/our-businesses/news.html',
+        'https://www.snam.it/en/our-businesses/energy-morning.html',
+        'https://www.snam.it/en/media/news-and-press-releases.html',
+        'https://www.snam.it/en/media/avvisi-e-comunicazioni.html',
+        'https://www.snam.it/en/home.html',
+    ]
     start_urls = ['https://www.snam.it/en/home.html']
     strict_news_only = True
     target_content_types = ("text/html", "application/json", "application/xml", "text/xml")

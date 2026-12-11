@@ -218,6 +218,32 @@ def _strip_boilerplate(node):
                 continue
 
 
+_SYNCED_SECTION_URLS = [
+    'https://gzw.henan.gov.cn/hngz/wld/',
+    'https://gzw.henan.gov.cn/xxgk/',
+    'https://gzw.henan.gov.cn/jlhd/',
+    'https://gzw.henan.gov.cn/sztsg/',
+    'https://gzw.henan.gov.cn/zthz/',
+    'https://gzw.henan.gov.cn/jlhd/myzj/',
+    'https://gzw.henan.gov.cn/xxgk/xxgkml/',
+    'https://gzw.henan.gov.cn/xxgk/xxgkzn/',
+    'https://gzw.henan.gov.cn/sy/sj',
+    'https://gzw.henan.gov.cn/sy/sp/',
+    'https://gzw.henan.gov.cn/xxgk/fdzdgknr/ghjh/',
+    'https://gzw.henan.gov.cn/xxgk/czyjsgk/',
+    'https://gzw.henan.gov.cn/xxgk/fdzdgknr/zxtabl/',
+    'https://gzw.henan.gov.cn/xxgk/fdzdgknr/zfcg/',
+    'https://gzw.henan.gov.cn/xxgk/fdzdgknr/dcxs/',
+    'https://gzw.henan.gov.cn/xxgk/fdzdgknr/jzfp/',
+    'https://gzw.henan.gov.cn/xxgk/xxgknb/',
+    'https://gzw.henan.gov.cn/xxgk/xxgkzd/',
+    'https://gzw.henan.gov.cn/jlhd/zxft/',
+    'https://gzw.henan.gov.cn/ztlm/xxgcddesjwzqhjs/',
+    'https://gzw.henan.gov.cn/ztlm/xxgcddesjszqhjs/',
+    'https://gzw.henan.gov.cn/ztlm/srgczybxgdjsxxjy/',
+    'https://gzw.henan.gov.cn/xsjwgqxx/',
+]
+
 class XPathGzwHenanGovCnSpider(scrapy.Spider):
     name = "093_gzw_henan_gov_cn"
     site_id = "gzw.henan.gov.cn"
@@ -257,6 +283,9 @@ class XPathGzwHenanGovCnSpider(scrapy.Spider):
         "https://gzw.henan.gov.cn/xxgk/fdzdgknr/gqgghgzjggfxwj/",  # 国企改革和国资监管规范性文件
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ["gzw.henan.gov.cn"],

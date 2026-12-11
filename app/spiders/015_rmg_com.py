@@ -156,7 +156,7 @@ def _date_from_url(url):
 class RmgComSpider(scrapy.Spider):
     name = '015_rmg_com'
     site_id = 'rmg.com'
-    site_name = 'RMG Messtechnik GmbH'
+    site_name = 'RMG测量技术'
     site_type = 'tech'
     language = 'en'
     source_title = 'RMG Messtechnik GmbH'
@@ -165,7 +165,18 @@ class RmgComSpider(scrapy.Spider):
     source_site = 'https://www.rmg.com/'
     allowed_domains = ['rmg.com']
     entry_url = 'https://www.rmg.com/'
-    section_urls = ['https://rmg.com/sitemap.xml']
+    section_urls = [
+        'https://www.rmg.com/de/security',
+        'https://www.rmg.com/publications/',
+        'https://www.rmg.com/publikationen/',
+        'https://www.rmg.com/veroeffentlichungen/',
+        'https://www.rmg.com/publikace/',
+        'https://www.rmg.com/pubblicazioni/',
+        'https://www.rmg.com/publikacje/',
+        'https://www.rmg.com/en/publications/press',
+        'https://www.rmg.com/en/publications/tech-notes',
+        'https://www.rmg.com/en/contact-us/trade-fair-participation',
+    ]
     start_urls = ['https://rmg.com/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -210,14 +221,15 @@ class RmgComSpider(scrapy.Spider):
                 if sub:
                     yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for loc in selector.xpath("//*[local-name()='url']/*[local-name()='loc']/text()").getall():
-            url = loc.strip()
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
             if not url or url in self._seen:
                 continue
             self._seen.add(url)
             if self._excluded(url) or not self._is_detail(url):
                 continue
-            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url})
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
 
     def _excluded(self, url):
         return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
@@ -239,6 +251,8 @@ class RmgComSpider(scrapy.Spider):
         content_md = html_to_markdown(content_html, url)
         images = html_images(content_html, url)
         date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
         section = self._section_for(url)
         yield {
             "title": title[:300],

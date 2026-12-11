@@ -221,6 +221,15 @@ def _clean_fragment(html_fragment):
     return roots[0].get() if roots else ""
 
 
+_SYNCED_SECTION_URLS = [
+    'http://www.sinopecnews.com.cn',
+    'http://www.sinopecnews.com.cn/xnews/node_200421.html',
+    'http://www.sinopecnews.com.cn/xnews/node_200470.html',
+    'http://www.sinopecnews.com.cn/zhuanti/node_200488.html',
+    'http://www.sinopecnews.com.cn/zhuanti/node_201298.html',
+    'http://www.sinopecnews.com.cn/zhuanti/node_201023.html',
+]
+
 class XPathSinopecnewsComCnSpider(scrapy.Spider):
     name = "130_sinopecnews_com_cn"
     site_id = "sinopecnews.com.cn"
@@ -235,6 +244,9 @@ class XPathSinopecnewsComCnSpider(scrapy.Spider):
     entry_url = "http://www.sinopecnews.com.cn"
     section_urls = list(SECTION_NAMES)
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ["sinopecnews.com.cn", "*.sinopecnews.com.cn"],

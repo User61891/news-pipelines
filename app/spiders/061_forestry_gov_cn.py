@@ -137,7 +137,41 @@ class XPathForestryGovCnSpider(scrapy.Spider):
     source_site = 'https://www.forestry.gov.cn/'
     allowed_domains = ['forestry.gov.cn']
     entry_url = 'https://www.forestry.gov.cn/'
-    section_urls = ['https://www.forestry.gov.cn/']
+    section_urls = [
+        'https://www.forestry.gov.cn/govpublic-index.htm',
+        'https://www.forestry.gov.cn/main/6165/index.html',
+        'https://www.forestry.gov.cn/main/6218/index.html',
+        'https://www.forestry.gov.cn/lyDetail.htm?30035',
+        'https://www.forestry.gov.cn/sbj.html',
+        'https://www.forestry.gov.cn/ghy.html',
+        'https://www.forestry.gov.cn/sjy.html',
+        'https://www.forestry.gov.cn/stafa.html',
+        'https://www.forestry.gov.cn/hdy.html',
+        'https://www.forestry.gov.cn/zny.html',
+        'https://www.forestry.gov.cn/xby.html',
+        'https://www.forestry.gov.cn/kmy.html',
+        'https://www.forestry.gov.cn/',
+        'https://www.sastind.gov.cn/n10086167/n10086216/index.html',
+        'https://www.sastind.gov.cn/n10086167/n10086221/index.html',
+        'https://www.sastind.gov.cn/n10086167/n10086187/index.html',
+        'https://www.sastind.gov.cn/n10086200/n10086319/index.html',
+        'https://www.sastind.gov.cn/n10086200/n10086344/index.html',
+        'https://www.sastind.gov.cn/n10086200/n10086331/index.html',
+        'https://www.sastind.gov.cn/n10086200/n10086354/index.html',
+        'https://www.sastind.gov.cn/n10086200/n10682020/n10682050/index.html',
+        'https://www.sastind.gov.cn/n10086200/n10682020/n10682060/index.html',
+        'https://www.sastind.gov.cn/n10086200/n10100131/index.html',
+        'https://www.sastind.gov.cn/n10086205/n10086403/index.html',
+        'https://www.sastind.gov.cn/n10086205/n10086389/index.html',
+        'https://www.sastind.gov.cn/n10086205/n10086408/n10104280/index.html',
+        'https://www.sastind.gov.cn/n10086205/n10086408/n10104260/index.html',
+        'https://www.sastind.gov.cn/n10086205/n10086408/n10104265/index.html',
+        'https://www.sastind.gov.cn/n10086205/n10086408/n10104270/index.html',
+        'https://www.sastind.gov.cn/n10086205/n10086408/n10104285/index.html',
+        'https://www.sastind.gov.cn/n10100084/n10100100/index.html',
+        'https://www.sastind.gov.cn/n10086205/n10086408/n10104275/index.html',
+        'https://www.sastind.gov.cn/n10086177/n10086309/index.html',
+    ]
     start_urls = ['https://www.forestry.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +282,14 @@ class XPathForestryGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +313,24 @@ class XPathForestryGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

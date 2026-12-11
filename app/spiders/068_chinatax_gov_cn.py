@@ -137,7 +137,45 @@ class XPathChinataxGovCnSpider(scrapy.Spider):
     source_site = 'https://www.chinatax.gov.cn/'
     allowed_domains = ['chinatax.gov.cn']
     entry_url = 'https://www.chinatax.gov.cn/'
-    section_urls = ['https://www.chinatax.gov.cn/chinatax/n810219/index.html']
+    section_urls = [
+        'https://www.chinatax.gov.cn/chinatax/n810214/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810219//index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810356/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810219/n810744//index.html',
+        'https://www.chinatax.gov.cn/chinatax/c103168/esj5zqhindex.html',
+        'https://www.chinatax.gov.cn/chinatax/n810219/c103182/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810219/n810744/c101733/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810219/n810744/c101763//index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810214/c102374/c102375d//index.html?tab=tzgg',
+        'https://www.chinatax.gov.cn/chinatax/n810219/n810744/n1671176/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810346/c102299/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810219/n101397//index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810356/n810951/n1056633/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n1670141/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n1262558///index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810219/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810219/n810724/common_list_swxw.html',
+        'https://www.chinatax.gov.cn/chinatax/n810219/n1865308/common_xwfb_list.html',
+        'https://www.chinatax.gov.cn/chinatax/n810219/c102025/common_listwyc.html',
+        'https://www.chinatax.gov.cn/chinatax/n810219/n810739/common_xwfb_list.html',
+        'https://www.chinatax.gov.cn/chinatax/n810219/n810780/common_mtsd_list.html',
+        'https://www.chinatax.gov.cn/chinatax/n810219/n1403167/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810214/c102374/c102375d/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810214/c102374/c102382/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810214/c102374/c102384/n810611r/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810214/c102374/c102380/c101807e/zfxxgks.html',
+        'https://www.chinatax.gov.cn/chinatax/n810214/c102374/c102387/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810214/c102374/c102381/index.html',
+        'https://www.chinatax.gov.cn/chinatax/n810214/c102374/c102386/index.html',
+        'https://fgk.chinatax.gov.cn/zcfgk/c100006/listflfg.html',
+        'https://fgk.chinatax.gov.cn/zcfgk/c100012/listflfg.html',
+        'https://fgk.chinatax.gov.cn/zcfgk/c100011/list_guizhang.html',
+        'https://fgk.chinatax.gov.cn/zcfgk/c100015/list_zcjd.html',
+        'https://fgk.chinatax.gov.cn/zcfgk/c100024/lis_zcwd.html',
+        'https://fgk.chinatax.gov.cn/zcfgk/c100009/listflfg_fg.html',
+        'https://fgk.chinatax.gov.cn/zcfgk/c100010/listflfg_fg.html',
+        'https://fgk.chinatax.gov.cn/zcfgk/c100013/listflfg.html',
+    ]
     start_urls = ['https://www.chinatax.gov.cn/chinatax/n810219/index.html']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +286,14 @@ class XPathChinataxGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +317,24 @@ class XPathChinataxGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

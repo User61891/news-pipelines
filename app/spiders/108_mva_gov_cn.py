@@ -280,6 +280,47 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'http://www.mva.gov.cn/hudong/bzxx/',
+    'http://www.mva.gov.cn/xinwen/',
+    'http://www.mva.gov.cn/gongkai/',
+    'http://www.mva.gov.cn/jiedu/',
+    'http://www.mva.gov.cn/hudong/',
+    'http://www.mva.gov.cn/fengcai/',
+    'http://www.mva.gov.cn/sy/xx/szyw/',
+    'http://www.mva.gov.cn/sy/xx/gfxx/',
+    'http://www.mva.gov.cn/sy/xx/bnxx/',
+    'http://www.mva.gov.cn/xinwen/dfdt/',
+    'http://www.mva.gov.cn/jiedu/zcjd/',
+    'http://www.mva.gov.cn/xinwen/mtbd/',
+    'http://www.mva.gov.cn/gongkai/zfxxgkpt/fdzdgknr/',
+    'http://www.mva.gov.cn/sy/xx/tzgg/',
+    'http://www.mva.gov.cn/sy/zzxc/',
+    'http://www.mva.gov.cn/sy/shipin/',
+    'https://www.mva.gov.cn/sy/shipin/wyxsdzz/index.html',
+    'https://www.mva.gov.cn/hudong/zjdc/',
+    'http://www.mva.gov.cn/fuwu/xxfw/qywh/',
+    'http://www.mva.gov.cn/fuwu/xxfw/tyaz/',
+    'http://www.mva.gov.cn/fuwu/xxfw/jyfw/',
+    'http://www.mva.gov.cn/fuwu/xxfw/jypx/',
+    'http://www.mva.gov.cn/fuwu/xxfw/jxaz/',
+    'http://www.mva.gov.cn/fuwu/xxfw/ydfx/',
+    'http://www.mva.gov.cn/fuwu/xxfw/bybz/',
+    'http://www.mva.gov.cn/fuwu/xxfw/sygz/',
+    'http://www.mva.gov.cn/fuwu/xxfw/wgtyjr/',
+    'http://www.mva.gov.cn/sy/xx/djgz/',
+    'http://www.mva.gov.cn/gongkai/zfxxgkpt/zhengce/guizhang/',
+    'http://www.mva.gov.cn/gongkai/zfxxgkpt/zhengce/gfxwj/',
+    'http://www.mva.gov.cn/gongkai/zfxxgkpt/zhengce/qtwj/',
+    'http://www.mva.gov.cn/gongkai/zfxxgkpt/fdzdgknr/fgzc/',
+    'http://www.mva.gov.cn/gongkai/zfxxgkpt/fdzdgknr/cwxx/',
+    'http://www.mva.gov.cn/gongkai/zfxxgkpt/fdzdgknr/jyta/',
+    'http://www.mva.gov.cn/gongkai/zfxxgkpt/fdzdgknr/qtxx/',
+    'http://www.mva.gov.cn/gongkai/zfxxgkpt/zfxxgknb/',
+    'http://www.mva.gov.cn/fengcai/tyjrfc/tyjr/',
+    'http://www.mva.gov.cn/fengcai/tyjrfc/dfjy/',
+]
+
 class XPathMvaGovCnSpider(scrapy.Spider):
     name = '108_mva_gov_cn'
     site_id = 'mva.gov.cn'
@@ -294,6 +335,9 @@ class XPathMvaGovCnSpider(scrapy.Spider):
     entry_url = 'https://www.mva.gov.cn/'
     section_urls = _SECTION_URLS
     start_urls = list(_SECTION_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['mva.gov.cn', '*.mva.gov.cn'],

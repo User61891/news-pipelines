@@ -220,6 +220,40 @@ def _normalize_date(value):
         return ""
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.most.gov.cn/',
+    'https://www.most.gov.cn/mtjj/mtzf/',
+    'https://www.most.gov.cn/mtjj/ztjj/',
+    'https://www.most.gov.cn/szyw/',
+    'https://www.most.gov.cn/szyw/yw/',
+    'https://www.most.gov.cn/szyw/zsjzshhd/',
+    'https://www.most.gov.cn/satp/gjkjflfg/',
+    'https://www.most.gov.cn/satp/kjzc/zh/',
+    'https://www.most.gov.cn/satp/kjzc/kjjhgl/',
+    'https://www.most.gov.cn/satp/kjzc/qykjcx/',
+    'https://www.most.gov.cn/satp/kjzc/kjjl/',
+    'https://www.most.gov.cn/satp/kjzc/gjkjhz/',
+    'https://www.most.gov.cn/satp/kjzc/kjjdycxjs/',
+    'https://www.most.gov.cn/satp/kjzcjd/',
+    'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/',
+    'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/flfg/',
+    'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/',
+    'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/bmyjs/',
+    'https://www.most.gov.cn/xxgk/xinxifenlei/xxgknb/',
+    'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/zfwzndbb/',
+    'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/jyta/',
+    'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/xzcf/',
+    'https://www.most.gov.cn/zxgz/tjcw/',
+    'https://www.most.gov.cn/zxgz/kjrcgz/',
+    'https://www.most.gov.cn/zxgz/kycxjs/kycxgzdt/',
+    'https://www.most.gov.cn/zxgz/jgdj/djyw/',
+    'https://www.most.gov.cn/zxgz/jgdj/dflz/',
+    'https://www.most.gov.cn/xxgk/xinxifenlei/gjkjgh/index.html',
+    'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/gjkjjl/gjkjjlsj/',
+    'https://www.most.gov.cn/ztzl/hykxjjs/index.html',
+    'https://www.most.gov.cn/zxgz/jscxgc/index.html',
+]
+
 class XPathMostGovCnSpider(scrapy.Spider):
     name = '102_most_gov_cn'
     site_id = 'most.gov.cn'
@@ -234,6 +268,9 @@ class XPathMostGovCnSpider(scrapy.Spider):
     entry_url = 'https://www.most.gov.cn/'
     section_urls = SECTION_URLS
     start_urls = SECTION_URLS
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['most.gov.cn', '*.most.gov.cn'],
@@ -519,6 +556,26 @@ class XPathMostGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     def _extract_author(self, response):

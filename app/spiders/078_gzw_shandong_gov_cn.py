@@ -200,6 +200,50 @@ def _strip_boilerplate(html_fragment):
         return html_fragment
 
 
+_SYNCED_SECTION_URLS = [
+    'http://gzw.shandong.gov.cn/channels/ch00063/',
+    'http://gzw.shandong.gov.cn/channels/ch04619/',
+    'http://gzw.shandong.gov.cn/channels/ch00030/',
+    'http://gzw.shandong.gov.cn/channels/ch00065/',
+    'http://gzw.shandong.gov.cn/channels/ch00069/',
+    'http://gzw.shandong.gov.cn/channels/ch00084/',
+    'http://gzw.shandong.gov.cn/channels/ch00099/',
+    'http://gzw.shandong.gov.cn/channels/ch08215/',
+    'http://gzw.shandong.gov.cn/channels/ch06086/',
+    'http://gzw.shandong.gov.cn/channels/ch06088/',
+    'http://gzw.shandong.gov.cn/channels/ch06139/',
+    'http://gzw.shandong.gov.cn/channels/ch06113/',
+    'http://gzw.shandong.gov.cn/channels/ch06090/',
+    'http://gzw.shandong.gov.cn/channels/ch06392/',
+    'http://gzw.shandong.gov.cn/channels/ch06131/',
+    'http://gzw.shandong.gov.cn/channels/ch06126/',
+    'http://gzw.shandong.gov.cn/channels/ch00037/',
+    'http://gzw.shandong.gov.cn/channels/ch00234/',
+    'http://gzw.shandong.gov.cn/channels/ch00236/',
+    'http://gzw.shandong.gov.cn/channels/ch00230/',
+    'http://gzw.shandong.gov.cn/channels/ch07398/',
+    'http://gzw.shandong.gov.cn/channels/ch00221/',
+    'http://gzw.shandong.gov.cn/channels/ch06941/',
+    'http://gzw.shandong.gov.cn/channels/ch08024/',
+    'http://gzw.shandong.gov.cn/channels/ch08108/',
+    'http://gzw.shandong.gov.cn/channels/ch08274/',
+    'http://gzw.shandong.gov.cn/channels/ch08298/',
+    'http://gzw.shandong.gov.cn/channels/ch08306/',
+    'http://gzw.shandong.gov.cn/channels/ch08627/',
+    'http://gzw.shandong.gov.cn/channels/ch08817/',
+    'http://gzw.shandong.gov.cn/channels/ch08902/',
+    'http://gzw.shandong.gov.cn/channels/ch08906/',
+    'http://gzw.shandong.gov.cn/channels/ch08953/',
+    'http://gzw.shandong.gov.cn/channels/ch08955/',
+    'http://gzw.shandong.gov.cn/channels/ch08684/',
+    'http://gzw.shandong.gov.cn/channels/ch06128/',
+    'http://gzw.shandong.gov.cn/channels/ch06092/',
+    'http://gzw.shandong.gov.cn/channels/ch06124/',
+    'http://gzw.shandong.gov.cn/channels/ch06100/',
+    'http://gzw.shandong.gov.cn/channels/ch06102/',
+    'http://gzw.shandong.gov.cn/channels/ch00039/',
+]
+
 class XPathGzwShandongGovCnSpider(scrapy.Spider):
     name = '078_gzw_shandong_gov_cn'
     site_id = 'gzw.shandong.gov.cn'
@@ -232,6 +276,9 @@ class XPathGzwShandongGovCnSpider(scrapy.Spider):
         'http://gzw.shandong.gov.cn/channels/ch00226/',  # 驻委纪检监察组
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['shandong.gov.cn', '*.shandong.gov.cn'],

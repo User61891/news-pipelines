@@ -87,7 +87,7 @@ def _int_header(response, name):
 class GasgridFiSpider(scrapy.Spider):
     name = '027_gasgrid_fi'
     site_id = 'gasgrid.fi'
-    site_name = 'Gasgrid Finland'
+    site_name = '芬兰天然气管网'
     site_type = 'pipe'
     language = 'en'
     source_title = 'Gasgrid Finland'
@@ -96,7 +96,31 @@ class GasgridFiSpider(scrapy.Spider):
     source_site = 'https://gasgrid.fi/en/'
     allowed_domains = ['gasgrid.fi']
     entry_url = 'https://gasgrid.fi/en/'
-    section_urls = ['https://gasgrid.fi/wp-json/wp/v2/posts', 'https://gasgrid.fi/wp-json/wp/v2/projects', 'https://gasgrid.fi/wp-json/wp/v2/podcast', 'https://gasgrid.fi/wp-json/wp/v2/materials', 'https://gasgrid.fi/wp-json/wp/v2/events', 'https://gasgrid.fi/wp-json/wp/v2/bulletins']
+    section_urls = [
+        'https://gasgrid.fi/ajankohtaista/artikkelit/',
+        'https://gasgrid.fi/ajankohtaista/tiedotteet/',
+        'https://gasgrid.fi/tapahtumat/',
+        'https://gasgrid.fi/wp-json/wp/v2/posts',
+        'https://gasgrid.fi/wp-json/wp/v2/projects',
+        'https://gasgrid.fi/wp-json/wp/v2/podcast',
+        'https://gasgrid.fi/wp-json/wp/v2/materials',
+        'https://gasgrid.fi/wp-json/wp/v2/events',
+        'https://gasgrid.fi/wp-json/wp/v2/bulletins',
+        'https://gasgrid.fi/en/newsroom/',
+        'https://gasgrid.fi/en/newsroom/articles/',
+        'https://gasgrid.fi/en/newsroom/pressreleases/',
+        'https://gasgrid.fi/en/category/gasgrid/',
+        'https://gasgrid.fi/en/topic/energy-system/',
+        'https://gasgrid.fi/en/topic/gas-infrastructure/',
+        'https://gasgrid.fi/en/topic/hydrogen-economy/',
+        'https://gasgrid.fi/en/topic/clean-transition/',
+        'https://gasgrid.fi/en/topic/renewable-gas/',
+        'https://gasgrid.fi/en/topic/lng/',
+        'https://gasgrid.fi/en/topic/gas-transmission/',
+        'https://gasgrid.fi/en/topic/biogas/',
+        'https://gasgrid.fi/en/topic/guarantees-of-origin/',
+        'https://gasgrid.fi/en/newsroom/events/',
+    ]
     start_urls = ['https://gasgrid.fi/wp-json/wp/v2/posts?per_page=50&page=1']
     strict_news_only = False
     target_content_types = ("application/json",)
@@ -169,6 +193,9 @@ class GasgridFiSpider(scrapy.Spider):
         if not link:
             link = f"https://gasgrid.fi/en/?p={post.get('id') or ''}"
         if not title and not content:
+            return None
+        if len(content) < 30:
+            # 内容过短（如只有面包屑/空正文），跳过
             return None
         content_md = html_to_markdown(content_html, link)
         images = html_images(content_html, link)

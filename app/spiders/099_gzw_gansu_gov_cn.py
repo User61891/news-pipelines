@@ -143,6 +143,27 @@ def _normalize_date(value):
         return ""
 
 
+_SYNCED_SECTION_URLS = [
+    'http://gzw.gansu.gov.cn/',
+    'https://gzw.gansu.gov.cn/gzw/c109018/xxgk_list.shtml',
+    'https://gzw.gansu.gov.cn/gzw/c109017/xxgk_list.shtml',
+    'https://gzw.gansu.gov.cn/gzw/c115552/xxgk_list.shtml',
+    'https://gzw.gansu.gov.cn/gzw/c115553/xxgk_list.shtml',
+    'https://gzw.gansu.gov.cn/gzw/c109004/xxgk_list.shtml',
+    'https://gzw.gansu.gov.cn/gzw/c115500/xxgk_list.shtml',
+    'https://gzw.gansu.gov.cn/gzw/c109005/xxgk_list.shtml',
+    'https://gzw.gansu.gov.cn/gzw/c108997/xxgk_list.shtml',
+    'https://gzw.gansu.gov.cn/gzw/qljg/xxgk_list.shtml',
+    'https://gzw.gansu.gov.cn/gzw/c109007/xxgk_list.shtml',
+    'https://gzw.gansu.gov.cn/gzw/gzwesjwzqh/zhuanti_sy.shtml',
+    'https://gzw.gansu.gov.cn/gzw/xxgcxc/zhuanti_sy.shtml',
+    'https://gzw.gansu.gov.cn/gzw/c115522/zhuanti_sy.shtml',
+    'https://gzw.gansu.gov.cn/gzw/c115523/list.shtml',
+    'https://gzw.gansu.gov.cn/gzw/c115524/list.shtml',
+    'https://gzw.gansu.gov.cn/gzw/c115525su/list.shtml',
+    'https://gzw.gansu.gov.cn/gzw/c115525s/list.shtml',
+]
+
 class XPathGzwGansuGovCnSpider(scrapy.Spider):
     name = "099_gzw_gansu_gov_cn"
     site_id = "gzw.gansu.gov.cn"
@@ -158,6 +179,9 @@ class XPathGzwGansuGovCnSpider(scrapy.Spider):
     entry_url = "https://gzw.gansu.gov.cn/gzw/index.shtml"
     section_urls = list(_SECTION_URLS)
     start_urls = list(_SECTION_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     # 站点必须执行 JS 挑战（瑞数 412），交给项目 Playwright 中间件；只放行本站域。
     custom_settings = {

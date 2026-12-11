@@ -319,6 +319,40 @@ def _canonicalize(url):
     return urlunsplit((scheme, parts.netloc.lower(), path, urlencode(kept), ""))
 
 
+_SYNCED_SECTION_URLS = [
+    'http://gzw.jiangxi.gov.cn/jxsgzw/lyxd/index.html',
+    'http://gzw.jiangxi.gov.cn/jxsgzw/wjdc/index.html',
+    'https://gzw.jiangxi.gov.cn/cqglqy/index.html',
+    'http://gzw.jiangxi.gov.cn/',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/gyjj/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/zjdt/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/zcwj126/pc/list.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/gfxwj121/pc/list.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/zctj/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/rsrm/pc/list.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/jytab124/pc/list.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/jyyjkh/pc/list.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/xcqk/pc/list.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/gzdt122/pc/list.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/ghjh122/pc/list.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/xxgkn120/pc/list.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/wzgzn121/pc/list.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/zxft/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/xsdgpxf/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/fzjszl/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/lzyw/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/gzdt/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/tzgg/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/xxjl/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/pgzl/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/gzflyxcgl/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/jxsgzxtgqggjyzk/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/jdqycbyhfzhj/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/gzcytj/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/slhjxzqzjgxxjy/index.html',
+    'https://gzw.jiangxi.gov.cn/jxsgzw/sczjgqykjcgtgyyqd/pc/list.html',
+]
+
 class XPathGzwJiangxiGovCnSpider(scrapy.Spider):
     name = "091_gzw_jiangxi_gov_cn"
     site_id = "gzw.jiangxi.gov.cn"
@@ -333,6 +367,9 @@ class XPathGzwJiangxiGovCnSpider(scrapy.Spider):
     entry_url = "http://gzw.jiangxi.gov.cn/"
     section_urls = [url for _, _, url in _SECTION_CONFIG]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     # 单栏目分页安全上限；超出时记录被截断页数，不静默丢弃。
     max_pages_per_section = 200

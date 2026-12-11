@@ -175,6 +175,41 @@ def _normalize_url(url):
     )
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.mnr.gov.cn/dt/ywbb/',
+    'https://www.mnr.gov.cn/dt/dfdt/',
+    'https://www.mnr.gov.cn/dt/xwfb/xwfbh/',
+    'https://www.mnr.gov.cn/dt/td/',
+    'https://www.mnr.gov.cn/dt/lc/',
+    'https://www.mnr.gov.cn/dt/kc/',
+    'https://www.mnr.gov.cn/dt/hy/',
+    'https://www.mnr.gov.cn/dt/ch/',
+    'https://www.mnr.gov.cn/dt/dc/',
+    'https://www.mnr.gov.cn/dt/mtsy/',
+    'https://www.mnr.gov.cn/dt/zh/',
+    'https://www.mnr.gov.cn/zgzfxx/szyw/dt/',
+    'https://www.mnr.gov.cn/gk/tzgg/',
+    'https://www.mnr.gov.cn/gk/ghjh/',
+    'https://www.mnr.gov.cn/gk/czgk/',
+    'https://www.mnr.gov.cn/gk/czgk/bmyjs/',
+    'https://www.mnr.gov.cn/gk/czgk/ysdwyjs/',
+    'https://www.mnr.gov.cn/gk/czgk/zfcg/',
+    'https://www.mnr.gov.cn/gk/rsxx/',
+    'https://www.mnr.gov.cn/gk/rsxx/rsrm/',
+    'https://www.mnr.gov.cn/gk/jyta/',
+    'https://www.mnr.gov.cn/gk/jyta/jydf/',
+    'https://www.mnr.gov.cn/gk/jyta/tadf/',
+    'https://www.mnr.gov.cn/gk/jyta/ztqk/',
+    'https://www.mnr.gov.cn/gk/yjzj/',
+    'https://www.mnr.gov.cn/gk/zcjd/',
+    'https://www.mnr.gov.cn/fw/zwdt/gsgg/',
+    'https://www.mnr.gov.cn/fw/jggb/',
+    'https://www.mnr.gov.cn/sj/tjgb/',
+    'https://www.mnr.gov.cn/dt/ft/',
+    'https://www.mnr.gov.cn/gk/czgk/zfcg/zbxx/',
+    'https://www.mnr.gov.cn/gk/czgk/zfcg/zbx/',
+]
+
 class XPathGkMnrGovCnSpider(scrapy.Spider):
     name = "103_gk_mnr_gov_cn"
     site_id = "gk.mnr.gov.cn"
@@ -194,6 +229,9 @@ class XPathGkMnrGovCnSpider(scrapy.Spider):
         "https://gk.mnr.gov.cn/zc/qtwj/",
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     # 每栏目安全分页上限（实测最大 11 页）；被截断页数计入 stats。
     max_pages_per_section = 200
@@ -436,6 +474,26 @@ class XPathGkMnrGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     def _extract_author(self, response):

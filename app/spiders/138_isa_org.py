@@ -239,6 +239,21 @@ def _canonical_list_url(url, page):
     return urlunsplit(("https", host, path, query, ""))
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.isa.org/standards/catalog',
+    'http://www.isa.org/news?contentType=8708269',
+    'https://www.isa.org/webinars',
+    'https://www.isa.org/membership/isa-connect',
+    'https://www.isa.org/membership/mentorship',
+    'https://www.isa.org/membership/recognition',
+    'https://www.isa.org/membership/students',
+    'https://www.isa.org/podomation',
+    'https://www.isa.org/books',
+    'https://www.isa.org/store/standards',
+    'https://www.isa.org/store/books',
+    'https://www.isa.org/news-press-releases',
+]
+
 class XPathIsaOrgSpider(scrapy.Spider):
     name = "138_isa_org"
     site_id = "isa.org"
@@ -253,6 +268,9 @@ class XPathIsaOrgSpider(scrapy.Spider):
     entry_url = _LIST_URL
     section_urls = [_LIST_URL]
     start_urls = [_LIST_URL]
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         # 站点在 Cloudflare managed challenge 后，只有真实浏览器能通过。
@@ -548,6 +566,26 @@ class XPathIsaOrgSpider(scrapy.Spider):
             normalized = _normalize_date(value)
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     @staticmethod

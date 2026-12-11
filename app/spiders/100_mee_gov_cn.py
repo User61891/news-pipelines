@@ -289,6 +289,64 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.mee.gov.cn/zjhb/ldzc/sjl/',
+    'https://www.mee.gov.cn/zjhb/ldzc/hrq/',
+    'https://www.mee.gov.cn/zjhb/ldzc/gf/',
+    'https://www.mee.gov.cn/zjhb/ldzc/lxy/',
+    'https://www.mee.gov.cn/zjhb/ldzc/dbt/',
+    'https://www.mee.gov.cn/zjhb/ldzc/lg/',
+    'https://www.mee.gov.cn/zjhb/ldzc/xbj/',
+    'https://www.mee.gov.cn/zjhb/zyzz/',
+    'https://www.mee.gov.cn/zjhb?name=0',
+    'https://www.mee.gov.cn/zcwj/bwj/',
+    'https://www.mee.gov.cn/zcwj/bgtwj/',
+    'https://www.mee.gov.cn/zcwj/haqjwj/',
+    'https://www.mee.gov.cn/wjk/',
+    'https://www.mee.gov.cn/gzk/',
+    'https://www.mee.gov.cn/hjzl/sthjzk/',
+    'https://www.mee.gov.cn/hjzl/sthjzk/zghjzkgb/',
+    'https://www.mee.gov.cn/hjzl/sthjzk/hjzywr/',
+    'https://www.mee.gov.cn/hjzl/sthjzk/jagb/',
+    'https://www.mee.gov.cn/hjzl/shj/',
+    'https://www.mee.gov.cn/hjzl/shj/qgdbszlzk/',
+    'https://www.mee.gov.cn/hjzl/shj/hsycszzb/',
+    'https://www.mee.gov.cn/hjzl/shj/dbsszyb/',
+    'https://www.mee.gov.cn/hjzl/dqhj/',
+    'https://www.mee.gov.cn/hjzl/dqhj/qgkqzlzk/',
+    'https://www.mee.gov.cn/',
+    'https://www.mee.gov.cn/xxgk2018/xxgk/xzgfxwj/',
+    'https://www.mee.gov.cn/xxgk/bmyjsgl/',
+    'https://www.mee.gov.cn/xxgk2018/160/167/183/index_6700.html',
+    'https://www.mee.gov.cn/ywgz/zysthjbhdc/',
+    'https://www.mee.gov.cn/ywgz/fgbz/',
+    'https://www.mee.gov.cn/ywgz/zcghtjdd/',
+    'https://www.mee.gov.cn/ywgz/kjycw/',
+    'https://www.mee.gov.cn/ywgz/zrstbh/',
+    'https://www.mee.gov.cn/ywgz/ssthjbh/',
+    'https://www.mee.gov.cn/ywgz/hysthjbh/',
+    'https://www.mee.gov.cn/ywgz/dqhjbh/',
+    'https://www.mee.gov.cn/ywgz/ydqhbh/',
+    'https://www.mee.gov.cn/ywgz/trsthjbh/',
+    'https://www.mee.gov.cn/ywgz/gtfwyhxpgl/',
+    'https://www.mee.gov.cn/ywgz/pwxkgl/',
+    'https://www.mee.gov.cn/ywgz/sthjjcgl/',
+    'https://www.mee.gov.cn/ywgz/sthjzf/',
+    'https://www.mee.gov.cn/ywgz/gjjlhz/',
+    'https://www.mee.gov.cn/ywgz/xcjy/',
+    'https://www.mee.gov.cn/ywgz/hjyj/',
+    'https://www.mee.gov.cn/ywgz/hjyxpj/',
+    'https://www.mee.gov.cn/ywgz/hjyxpj/jsxmhjyxpj/',
+    'https://www.mee.gov.cn/ywgz/hjyxpj/qyyghhjyxpj/',
+    'https://www.mee.gov.cn/ywgz/xztzyrs/',
+    'https://www.mee.gov.cn/ywgz/xztzyrs/rcgl/',
+    'https://www.mee.gov.cn/hdjl/yjzj/',
+    'https://www.mee.gov.cn/hjzl/sthjzk/sthjtjnb/',
+    'https://www.mee.gov.cn/hjzl/sthjzk/ydyhjgl/',
+    'https://www.mee.gov.cn/hjzl/dqhj/cskqzlzkyb/',
+    'https://www.mee.gov.cn/hjzl/dqhj/kqzlyb/',
+]
+
 class XPathMeeGovCnSpider(scrapy.Spider):
     name = '100_mee_gov_cn'
     site_id = 'mee.gov.cn'
@@ -303,6 +361,9 @@ class XPathMeeGovCnSpider(scrapy.Spider):
     entry_url = 'https://www.mee.gov.cn/'
     section_urls = _SECTION_URLS
     start_urls = list(_SECTION_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['mee.gov.cn', '*.mee.gov.cn'],

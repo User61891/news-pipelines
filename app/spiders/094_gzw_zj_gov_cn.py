@@ -190,6 +190,37 @@ def _normalize_date(value):
         return ""
 
 
+_SYNCED_SECTION_URLS = [
+    'http://gzw.zj.gov.cn/col/col1229430728/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430735/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430638/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430652/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430732/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430915/index.html?number=D001',
+    'http://gzw.zj.gov.cn/col/col1229430661/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430704/index.html',
+    'http://gzw.zj.gov.cn/col/col1229452078/index.html',
+    'http://gzw.zj.gov.cn/col/col1229452119/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430717/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430932/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430933/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430929/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430931/index.html',
+    'http://gzw.zj.gov.cn/col/col1229896062/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430935/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430936/index.html',
+    'http://gzw.zj.gov.cn/col/col1229562581/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430753/index.html',
+    'http://gzw.zj.gov.cn/col/col1229838688/index.html',
+    'http://gzw.zj.gov.cn/col/col1229838694/index.html',
+    'http://gzw.zj.gov.cn/col/col1229838696/index.html',
+    'http://gzw.zj.gov.cn/col/col1229839255/index.html',
+    'http://gzw.zj.gov.cn/col/col1229826061/index.html',
+    'http://gzw.zj.gov.cn/col/col1229826062/index.html',
+    'http://gzw.zj.gov.cn/col/col1229430914/index.html',
+    'http://gzw.zj.gov.cn/',
+]
+
 class XPathGzwZjGovCnSpider(scrapy.Spider):
     name = '094_gzw_zj_gov_cn'
     site_id = 'gzw.zj.gov.cn'
@@ -230,6 +261,9 @@ class XPathGzwZjGovCnSpider(scrapy.Spider):
         'https://gzw.zj.gov.cn/col/col1229430638/index.html',  # 国资监管
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['zj.gov.cn', '*.zj.gov.cn'],

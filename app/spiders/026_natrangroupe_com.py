@@ -156,7 +156,7 @@ def _date_from_url(url):
 class NatrangroupeComSpider(scrapy.Spider):
     name = '026_natrangroupe_com'
     site_id = 'natrangroupe.com'
-    site_name = 'GRTgaz'
+    site_name = '法国燃气输送公司'
     site_type = 'pipe'
     language = 'en'
     source_title = 'GRTgaz'
@@ -165,7 +165,22 @@ class NatrangroupeComSpider(scrapy.Spider):
     source_site = 'https://www.natrangroupe.com/'
     allowed_domains = ['natrangroupe.com']
     entry_url = 'https://www.natrangroupe.com/'
-    section_urls = ['https://natrangroupe.com/sitemap.xml']
+    section_urls = [
+        'https://www.natrangroupe.com/notre-groupe/filiales',
+        'https://www.natrangroupe.com/notre-groupe/regulation-conformite',
+        'https://www.natrangroupe.com/notre-groupe/ethique',
+        'https://www.natrangroupe.com/medias/publications',
+        'https://www.natrangroupe.com/medias/mediatheque',
+        'https://www.natrangroupe.com/medias/actualites',
+        'https://www.natrangroupe.com/news/',
+        'https://www.natrangroupe.com/actualites/',
+        'https://www.natrangroupe.com/communiques',
+        'https://www.natrangroupe.com/article/',
+        'https://www.natrangroupe.com/medias/',
+        'https://www.natrangroupe.com/medias/communiques-de-presse',
+        'https://www.natrangroupe.com/en/medias/news',
+        'https://www.natrangroupe.com/en/medias/press-releases',
+    ]
     start_urls = ['https://natrangroupe.com/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -210,14 +225,15 @@ class NatrangroupeComSpider(scrapy.Spider):
                 if sub:
                     yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for loc in selector.xpath("//*[local-name()='url']/*[local-name()='loc']/text()").getall():
-            url = loc.strip()
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
             if not url or url in self._seen:
                 continue
             self._seen.add(url)
             if self._excluded(url) or not self._is_detail(url):
                 continue
-            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url})
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
 
     def _excluded(self, url):
         return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
@@ -239,6 +255,8 @@ class NatrangroupeComSpider(scrapy.Spider):
         content_md = html_to_markdown(content_html, url)
         images = html_images(content_html, url)
         date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
         section = self._section_for(url)
         yield {
             "title": title[:300],

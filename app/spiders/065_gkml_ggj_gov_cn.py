@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.htm",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,50 @@ class XPathGkmlGgjGovCnSpider(scrapy.Spider):
     source_site = 'https://gkml.ggj.gov.cn/'
     allowed_domains = ['ggj.gov.cn']
     entry_url = 'https://gkml.ggj.gov.cn/'
-    section_urls = ['https://gkml.ggj.gov.cn/', 'https://www.ggj.gov.cn/xwzx/', 'https://www.ggj.gov.cn/xwzx/ggjxw/', 'https://www.ggj.gov.cn/xwzx/gzdt/']
+    section_urls = [
+        'https://gkml.ggj.gov.cn/',
+        'https://www.ggj.gov.cn/xwzx/ggjxw/',
+        'https://www.ggj.gov.cn/xwzx/gzdt/',
+        'https://www.ggj.gov.cn/tzgg/',
+        'https://www.ggj.gov.cn/xwzx/dfjgswdt/',
+        'https://www.ggj.gov.cn/xwzx/szyw/',
+        'https://www.ggj.gov.cn/zcfg/flfg/',
+        'https://www.ggj.gov.cn/zcfg/bmgz/',
+        'https://www.ggj.gov.cn/zcfg/fgxwj/',
+        'https://www.ggj.gov.cn/zcfg/zcjd/',
+        'https://www.ggj.gov.cn/zcfg/bz/',
+        'https://www.ggj.gov.cn/gkml/',
+        'https://www.ggj.gov.cn/zcgl/xwzxun/',
+        'https://www.ggj.gov.cn/zcgl/tzggao/',
+        'https://www.ggj.gov.cn/zcgl/zcfgui/',
+        'https://www.ggj.gov.cn/zcgl/gwcali/',
+        'https://www.ggj.gov.cn/ecpi/ggjxw/',
+        'https://www.ggj.gov.cn/ecpi/dfdt/',
+        'https://www.ggj.gov.cn/ecpi/bwdt/',
+        'https://www.ggj.gov.cn/ecpi/tzgg/',
+        'https://www.ggj.gov.cn/ecpi/zcfg/gjfb/',
+        'https://www.ggj.gov.cn/ecpi/zcfg/dffb/',
+        'https://www.ggj.gov.cn/ecpi/bzgf/gj/',
+        'https://www.ggj.gov.cn/ecpi/xcjy/jstg/',
+        'https://www.ggj.gov.cn/ecpi/sfcj/jyxjg/',
+        'https://www.ggj.gov.cn/kjw/kjwtzgg/',
+        'https://www.ggj.gov.cn/kjw/kjwzcfg/',
+        'https://www.ggj.gov.cn/kjw/kjwgzdt/',
+        'https://www.ggj.gov.cn/bgs/zcfgyb/',
+        'https://www.ggj.gov.cn/gjjgrf/zcfgui/',
+        'https://www.ggj.gov.cn/gjjgrf/gzdtai/gzxx/',
+        'https://www.ggj.gov.cn/gjjgrf/gzdtai/tzgg/',
+        'https://www.ggj.gov.cn/shswgl/tzgg/',
+        'https://www.ggj.gov.cn/shswgl/zcfg/',
+        'https://www.ggj.gov.cn/shswgl/gzdt/',
+        'https://www.ggj.gov.cn/shswgl/jyjl/',
+        'https://www.ggj.gov.cn/qx/qxtzgg/',
+        'https://www.ggj.gov.cn/qx/qxgzdt/',
+        'https://www.ggj.gov.cn/qx/qxjx/',
+        'https://www.ggj.gov.cn/qx/qxllyj/',
+        'https://www.ggj.gov.cn/zcfgs/gzdt/',
+        'https://www.ggj.gov.cn/zcfgs/tzgg/',
+    ]
     start_urls = ['https://gkml.ggj.gov.cn/', 'https://www.ggj.gov.cn/xwzx/', 'https://www.ggj.gov.cn/xwzx/ggjxw/', 'https://www.ggj.gov.cn/xwzx/gzdt/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +291,14 @@ class XPathGkmlGgjGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +322,24 @@ class XPathGkmlGgjGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

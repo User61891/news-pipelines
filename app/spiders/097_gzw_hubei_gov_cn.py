@@ -251,6 +251,16 @@ def _normalize_url(url, section=False):
     return urlunsplit((scheme, netloc, path, query, ""))
 
 
+_SYNCED_SECTION_URLS = [
+    'http://gzw.hubei.gov.cn/',
+    'https://gzw.hubei.gov.cn/gzyw/qtxx/',
+    'https://gzw.hubei.gov.cn/zfxxgk/fdzdgknr/qtzdgknr/',
+    'https://gzw.hubei.gov.cn/tjzt/zwzsk/',
+    'https://gzw.hubei.gov.cn/zfxxgk/zfxxgkgzndbg/',
+    'https://gzw.hubei.gov.cn/zfxxgk/zfwzjgndbb/',
+    'https://gzw.hubei.gov.cn/zfxxgk/fdzdgknr/qzqd/',
+]
+
 class XPathGzwHubeiGovCnSpider(scrapy.Spider):
     name = "097_gzw_hubei_gov_cn"
     site_id = "gzw.hubei.gov.cn"
@@ -265,6 +275,9 @@ class XPathGzwHubeiGovCnSpider(scrapy.Spider):
     entry_url = "https://gzw.hubei.gov.cn/"
     section_urls = list(_SECTION_URLS)
     start_urls = list(_SECTION_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     # 站点真实 URL 规则，由 _is_article 读取，避免死配置。
     article_url_pattern = _ARTICLE_URL_RE
@@ -517,6 +530,26 @@ class XPathGzwHubeiGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     def _on_error(self, failure):

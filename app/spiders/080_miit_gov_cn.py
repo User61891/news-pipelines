@@ -302,6 +302,37 @@ def _to_int(value):
         return 0
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.miit.gov.cn/xwfb/gxdt/index.html',
+    'https://www.miit.gov.cn/xwfb/zxzc/index.html',
+    'https://www.miit.gov.cn/xwfb/mtbd/index.html',
+    'https://www.miit.gov.cn/zwfw/ggfwpt/index.html',
+    'https://www.miit.gov.cn/datainfo/zysjk/xnyqcdlxdchsfwwdxx/index.html',
+    'https://www.miit.gov.cn/zwgk/zcwj/index.html',
+    'https://www.miit.gov.cn/gxsj/index.html',
+    'https://www.miit.gov.cn/search/zcwjk.html?websiteid=110000000000000&pg=&p=&tpl=14&category=183&q=',
+    'https://www.miit.gov.cn/search/gzk.html?websiteid=110000000000000&pg=&p=&tpl=14&category=181&q=',
+    'https://www.miit.gov.cn/gzcy/cydh/index.html',
+    'https://www.miit.gov.cn/xbymdz/sy/xbdh/xwfb/index.html',
+    'https://www.miit.gov.cn/zwgk/zcwj/wjfb/tg/index.html',
+    'https://www.miit.gov.cn/zwgk/zcwj/wjfb/yj/index.html',
+    'https://www.miit.gov.cn/zc/gz/index.html',
+    'https://www.miit.gov.cn/zwgk/zfxxgkzl/fdzdgknr/ghxx/index.html',
+    'https://www.miit.gov.cn/zwgk/zfxxgkzl/fdzdgknr/cwxx/index.html',
+    'https://www.miit.gov.cn/zwgk/zfxxgkzl/fdzdgknr/jyta/qgrddbjyfwgk/index.html',
+    'https://www.miit.gov.cn/zwgk/zfxxgkzl/fdzdgknr/jyta/qgzxwytafwgk/index.html',
+    'https://www.miit.gov.cn/gxsj/tjfx/yclgy/index.html',
+    'https://www.miit.gov.cn/gxsj/tjfx/zbgy/index.html',
+    'https://www.miit.gov.cn/gxsj/tjfx/xfpgy/index.html',
+    'https://www.miit.gov.cn/gxsj/tjfx/txy/index.html',
+    'https://www.miit.gov.cn/gxsj/tjfx/dzxx/index.html',
+    'https://www.miit.gov.cn/gxsj/tjfx/rjy/index.html',
+    'https://www.miit.gov.cn/gxsj/tjfx/hlw/index.html',
+    'https://www.miit.gov.cn/gxsj/tjfx/zbgy/qc/index.html',
+    'https://www.miit.gov.cn/gxsj/tjfx/ndsj/2025n/index.html',
+    'https://www.miit.gov.cn/',
+]
+
 class XPathMiitGovCnSpider(scrapy.Spider):
     name = "080_miit_gov_cn"
     site_id = "miit.gov.cn"
@@ -316,6 +347,9 @@ class XPathMiitGovCnSpider(scrapy.Spider):
     entry_url = "https://www.miit.gov.cn/"
     section_urls = [SITE_BASE.rstrip("/") + path for _, path in SECTIONS]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ["miit.gov.cn", "*.miit.gov.cn"],

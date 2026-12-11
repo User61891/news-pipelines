@@ -222,6 +222,25 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'https://gzw.hlj.gov.cn/gzw/c103550/common_list.shtml',
+    'https://gzw.hlj.gov.cn/gzw/c104239/common_olist.shtml',
+    'https://gzw.hlj.gov.cn/gzw/c104240/common_olist.shtml',
+    'https://gzw.hlj.gov.cn/gzw/c104242/common_olist.shtml',
+    'https://gzw.hlj.gov.cn/gzw/c104243/common_olist.shtml',
+    'https://gzw.hlj.gov.cn/gzw/c104238/common_lists.shtml',
+    'https://gzw.hlj.gov.cn/gzw/c104241/common_lists.shtml',
+    'https://gzw.hlj.gov.cn/gzw/c104211/zfxxgk.shtml?tab=gfxwj',
+    'https://gzw.hlj.gov.cn/gzw/c104212/zfxxgk.shtml',
+    'https://gzw.hlj.gov.cn/gzw/c104216/zfxxgk.shtml',
+    'https://gzw.hlj.gov.cn/gzw/c104226/zfxxgk.shtml',
+    'https://gzw.hlj.gov.cn/gzw/c104234/zfxxgk.shtml',
+    'https://gzw.hlj.gov.cn/gzw/gknb/zfxxgk.shtml?tab=gknd',
+    'https://gzw.hlj.gov.cn/gzw/c104259/zfxxgk.shtml',
+    'https://gzw.hlj.gov.cn/gzw/c104260/zfxxgk.shtml',
+    'https://gzw.hlj.gov.cn/gzw/c104209/zfxxgk.shtml?tab=gkzc',
+]
+
 class XPathGzwHljGovCnSpider(scrapy.Spider):
     name = '112_gzw_hlj_gov_cn'
     site_id = 'gzw.hlj.gov.cn'
@@ -236,6 +255,9 @@ class XPathGzwHljGovCnSpider(scrapy.Spider):
     entry_url = 'https://gzw.hlj.gov.cn/'
     section_urls = [url for url, _ in SECTION_CONFIGS]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['gzw.hlj.gov.cn'],

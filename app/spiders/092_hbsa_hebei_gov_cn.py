@@ -142,6 +142,22 @@ def _canonical_url(url):
     return urlunsplit((scheme, netloc, path, urlencode(query), ""))
 
 
+_SYNCED_SECTION_URLS = [
+    'http://hbsa.hebei.gov.cn//GZJG419/art_page1.html',
+    'http://hbsa.hebei.gov.cn//GQGG418/art_page1.html',
+    'http://hbsa.hebei.gov.cn//GZYY380/art_page1.html',
+    'http://hbsa.hebei.gov.cn/',
+    'http://hbsa.hebei.gov.cn/SZYW590/art_page1.html',
+    'http://hbsa.hebei.gov.cn/xxgk/GFXWJ',
+    'http://hbsa.hebei.gov.cn/xxgk/ZCJD',
+    'http://hbsa.hebei.gov.cn/xxgk/QTWJ',
+    'http://hbsa.hebei.gov.cn/xxgk/GHZJ',
+    'http://hbsa.hebei.gov.cn/xxgk/GZXX',
+    'http://hbsa.hebei.gov.cn/xxgk/CZCW',
+    'http://hbsa.hebei.gov.cn/xxgk/QT',
+    'http://hbsa.hebei.gov.cn/xxgk/gknb',
+]
+
 class XPathHbsaHebeiGovCnSpider(scrapy.Spider):
     name = '092_hbsa_hebei_gov_cn'
     site_id = 'hbsa.hebei.gov.cn'
@@ -172,6 +188,9 @@ class XPathHbsaHebeiGovCnSpider(scrapy.Spider):
         'http://hbsa.hebei.gov.cn/TZGG197/art_page1.html',   # 通知公告
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['hbsa.hebei.gov.cn'],

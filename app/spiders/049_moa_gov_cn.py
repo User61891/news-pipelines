@@ -138,9 +138,46 @@ class XPathMoaGovCnSpider(scrapy.Spider):
     allowed_domains = ['moa.gov.cn']
     entry_url = 'http://www.moa.gov.cn/'
     section_urls = [
-        'https://www.moa.gov.cn/xw/zwdt/',
+        'https://www.moa.gov.cn/xw/',
+        'https://www.moa.gov.cn/gk/',
+        'https://www.moa.gov.cn/hd/',
+        'http://www.moa.gov.cn/xw/zwdt/',
+        'http://www.moa.gov.cn/xw/qg/',
+        'http://www.moa.gov.cn/govpublic/',
+        'http://www.moa.gov.cn/so/s?&siteCode=bm21000007&qt=&tab=gk&advancedSearchType=1',
+        'https://www.moa.gov.cn/gk/zcfg/',
+        'https://www.moa.gov.cn/gk/tzgg_1/',
+        'https://www.moa.gov.cn/gk/cwgk_1/',
+        'https://www.moa.gov.cn/gk/rsxx_1/',
+        'https://www.moa.gov.cn/gk/jyta/',
+        'https://www.moa.gov.cn/gk/ghjh_1/',
+        'https://www.moa.gov.cn/hd/zbft_news/',
         'https://www.moa.gov.cn/xw/zxfb/',
         'https://www.moa.gov.cn/xw/bmdt/',
+        'https://www.moa.gov.cn/xw/lzjs/',
+        'https://www.moa.gov.cn/xw/gjjl/',
+        'https://www.moa.gov.cn/gk/zcfg/fl/',
+        'https://www.moa.gov.cn/gk/zcfg/xzfg/',
+        'https://www.moa.gov.cn/gk/zcfg/gfxwj/',
+        'https://www.moa.gov.cn/gk/zcfg/nybgz/',
+        'https://www.moa.gov.cn/gk/zcfg/qnhnzc/',
+        'https://www.moa.gov.cn/gk/zcjd/',
+        'https://www.moa.gov.cn/gk/tzgg_1/bl/',
+        'https://www.moa.gov.cn/gk/tzgg_1/gg/',
+        'https://www.moa.gov.cn/gk/tzgg_1/tz/',
+        'https://www.moa.gov.cn/gk/tzgg_1/tfw/',
+        'https://www.moa.gov.cn/gk/nszd_1/',
+        'https://www.moa.gov.cn/gk/nyncbgzk/',
+        'https://www.moa.gov.cn/govpublic/1/index.htm',
+        'https://www.moa.gov.cn/ztzl/jj2026nzyyhwj/',
+        'https://www.moa.gov.cn/ztzl/2026lhnyjj/',
+        'https://www.moa.gov.cn/ztzl/zhnyzxd/',
+        'https://www.moa.gov.cn/hd/zqyj/',
+        'https://www.moa.gov.cn/gk/zfxxgkzl/ndbg/',
+        'https://www.moa.gov.cn/ztzl/ymksn/',
+        'https://www.moa.gov.cn/govpublic/1/2/9/index.htm?id=9',
+        'https://www.moa.gov.cn/govpublic/22/71/index.htm?id=71',
+        'https://www.moa.gov.cn/govpublic/22/29/index.htm?id=29',
     ]
     start_urls = [
         'https://www.moa.gov.cn/xw/zwdt/',
@@ -257,11 +294,14 @@ class XPathMoaGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -285,4 +325,24 @@ class XPathMoaGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

@@ -414,6 +414,12 @@ def _is_challenge(text):
     )
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.bakerhughes.com/waygate-technologies/blog/',
+    'https://www.bakerhughes.com/waygate-technologies/news/',
+    'https://www.bakerhughes.com/blog/',
+]
+
 class BakerhughesComSpider(scrapy.Spider):
     name = "125_bakerhughes_com"
     site_id = "bakerhughes.com"
@@ -433,6 +439,9 @@ class BakerhughesComSpider(scrapy.Spider):
     entry_url = "https://www.bakerhughes.com/company/newsroom"
     section_urls = list(_SECTION_URLS)
     start_urls = [_SITEMAP_URL, *_SECTION_URLS]
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "LOG_LEVEL": "INFO",

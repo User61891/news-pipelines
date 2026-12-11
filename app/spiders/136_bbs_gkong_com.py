@@ -132,10 +132,63 @@ def _normalize_date(value):
         return ""
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.gkong.com/news/news_more.asp?news_class=000',
+    'https://www.gkong.com/news/news_more.asp?news_class=001',
+    'https://www.gkong.com/news/news_more.asp?news_class=016',
+    'https://www.gkong.com/news/news_more.asp?news_class=023',
+    'https://www.gkong.com/news/news_more.asp?news_class=009',
+    'https://www.gkong.com/news/news_more.asp?news_class=002',
+    'https://www.gkong.com/news/news_more.asp?news_class=004',
+    'https://www.gkong.com/news/news_more.asp?news_class=010',
+    'https://www.gkong.com/news/news_more.asp?news_class=011',
+    'https://www.gkong.com/news/news_more.asp?news_class=007',
+    'https://www.gkong.com/news/news_more.asp?news_class=008',
+    'https://www.gkong.com/news/news_more.asp?news_class=012',
+    'https://www.gkong.com/news/news_more.asp?news_class=014',
+    'https://bbs.gkong.com/list.aspx?Boardid=49',
+    'https://bbs.gkong.com/list.aspx?Boardid=25',
+    'https://bbs.gkong.com/list.aspx?Boardid=65',
+    'https://bbs.gkong.com/list.aspx?Boardid=104',
+    'https://bbs.gkong.com/list.aspx?Boardid=4',
+    'https://bbs.gkong.com/list.aspx?Boardid=81',
+    'https://bbs.gkong.com/list.aspx?Boardid=8',
+    'https://bbs.gkong.com/list.aspx?Boardid=33',
+    'https://bbs.gkong.com/list.aspx?Boardid=83',
+    'https://bbs.gkong.com/list.aspx?Boardid=56',
+    'https://bbs.gkong.com/list.aspx?Boardid=29',
+    'https://bbs.gkong.com/list.aspx?Boardid=9',
+    'https://bbs.gkong.com/list.aspx?Boardid=76',
+    'https://bbs.gkong.com/list.aspx?Boardid=72',
+    'https://bbs.gkong.com/list.aspx?Boardid=5',
+    'https://bbs.gkong.com/list.aspx?Boardid=78',
+    'https://bbs.gkong.com/list.aspx?Boardid=6',
+    'https://bbs.gkong.com/list.aspx?Boardid=7',
+    'https://bbs.gkong.com/list.aspx?Boardid=50',
+    'https://bbs.gkong.com/list.aspx?Boardid=37',
+    'https://bbs.gkong.com/list.aspx?Boardid=88',
+    'https://bbs.gkong.com/list.aspx?Boardid=44',
+    'https://bbs.gkong.com/list.aspx?Boardid=77',
+    'https://bbs.gkong.com/list.aspx?Boardid=71',
+    'https://bbs.gkong.com/list.aspx?Boardid=86',
+    'https://bbs.gkong.com/list.aspx?Boardid=3',
+    'https://bbs.gkong.com/list.aspx?Boardid=10',
+    'https://bbs.gkong.com/list.aspx?Boardid=15',
+    'https://bbs.gkong.com/list.aspx?Boardid=57',
+    'https://bbs.gkong.com/list.aspx?Boardid=58',
+    'https://bbs.gkong.com/list.aspx?Boardid=101',
+    'https://bbs.gkong.com/list.aspx?Boardid=103',
+    'https://bbs.gkong.com/list.aspx?Boardid=105',
+    'https://bbs.gkong.com/list.aspx?Boardid=106',
+    'https://bbs.gkong.com/list.aspx?Boardid=122',
+    'https://bbs.gkong.com/list.aspx?Boardid=164',
+    'https://bbs.gkong.com/list.aspx?Boardid=166',
+]
+
 class XPathBbsGkongComSpider(scrapy.Spider):
     name = '136_bbs_gkong_com'
     site_id = 'bbs.gkong.com'
-    site_name = 'bbs.gkong.com'
+    site_name = '工控网论坛'
     site_type = 'elec'
     language = 'zh-CN'
     source_title = 'bbs.gkong.com'
@@ -160,6 +213,9 @@ class XPathBbsGkongComSpider(scrapy.Spider):
         'http://bbs.gkong.com/list.aspx?Boardid=77',  # 工控机
     ]
     start_urls = [entry_url, *section_urls]
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['gkong.com', '*.gkong.com'],
@@ -360,6 +416,26 @@ class XPathBbsGkongComSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     def _total_pages(self, response):

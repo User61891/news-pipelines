@@ -278,6 +278,16 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'http://www.gongkong.com/',
+    'https://www.gongkong.com/news/',
+    'https://www.gongkong.com/Manufacturing/Policy',
+    'https://www.gongkong.com/Manufacturing/Example',
+    'https://www.gongkong.com/intelligence/index?P=1',
+    'https://www.gongkong.com/exhibition/List/ExhibitionDetails',
+    'https://www.gongkong.com/Manufacturing/Consult',
+]
+
 class XPathGongkongComSpider(scrapy.Spider):
     name = "119_gongkong_com"
     site_id = "gongkong.com"
@@ -292,6 +302,9 @@ class XPathGongkongComSpider(scrapy.Spider):
     entry_url = "https://www.gongkong.com/"
     section_urls = [section["start"] for section in _SECTIONS]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ["gongkong.com", "*.gongkong.com"],
@@ -552,6 +565,26 @@ class XPathGongkongComSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     # ---- 工具 ----

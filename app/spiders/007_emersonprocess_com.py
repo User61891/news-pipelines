@@ -128,16 +128,33 @@ def _normalize_date(value):
 class XPathEmersonprocessComSpider(scrapy.Spider):
     name = '007_emersonprocess_com'
     site_id = 'emerson.com'
-    site_name = 'Emerson'
+    site_name = '艾默生'
     site_type = 'tech'
     language = 'en'
     source_title = 'Emerson'
     source_name = 'Emerson'
     source_category = '国外技术服务'
     source_site = 'https://www.emerson.com/en-us'
-    allowed_domains = ['emerson.com']
+    allowed_domains = ['emerson.com', 'emersonautomationexperts.com']
     entry_url = 'https://www.emerson.com/en/corporate/news'
-    section_urls = ['https://www.emerson.com/en/corporate/news']
+    section_urls = [
+        'https://www.emerson.com/en/corporate/news',
+        'https://www.emerson.com/en/corporate/insights',
+        'https://ir.emerson.com/news-events/press-releases',
+        'https://www.emersonautomationexperts.com/',
+        'https://www.emersonautomationexperts.com/control-safety-systems/',
+        'https://www.emersonautomationexperts.com/measurement-instrumentation/',
+        'https://www.emersonautomationexperts.com/cybersecurity/',
+        'https://www.emersonautomationexperts.com/digital-transformation/',
+        'https://www.emersonautomationexperts.com/industry/',
+        'https://www.emersonautomationexperts.com/reliability/',
+        'https://www.emersonautomationexperts.com/data-centers/',
+        'https://www.emersonautomationexperts.com/valves-actuators-regulators/',
+        'https://www.emersonautomationexperts.com/technologies/artificial-intelligence/',
+        'https://www.emersonautomationexperts.com/industry/oil-gas/',
+        'https://www.emersonautomationexperts.com/industry/power-generation/',
+        'https://www.emersonautomationexperts.com/asset-management/',
+    ]
     start_urls = ['https://www.emerson.com/en/corporate/news']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -146,7 +163,7 @@ class XPathEmersonprocessComSpider(scrapy.Spider):
     exclude_url_patterns = (_BINARY_EXT.pattern,)
 
     custom_settings = {
-        "SSRF_ALLOWED_HOSTS": ['emerson.com', '*.emerson.com'],
+        "SSRF_ALLOWED_HOSTS": ['emerson.com', '*.emerson.com', 'emersonautomationexperts.com', '*.emersonautomationexperts.com'],
         # 本站按 TLS 指纹拦截 Twisted 默认请求（403），改用 curl_cffi 的 Chrome 指纹。
         # 只对文章/列表所在主域启用；其余 emerson 子域不是新闻，走默认下载器即可。
         "CURL_CFFI_HOSTS": ['www.emerson.com', 'emerson.com'],
@@ -251,11 +268,14 @@ class XPathEmersonprocessComSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -279,4 +299,24 @@ class XPathEmersonprocessComSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

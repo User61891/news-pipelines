@@ -193,6 +193,17 @@ def _page_url(section_url, page):
     return f"{section_url}?page={page}"
 
 
+_SYNCED_SECTION_URLS = [
+    'https://blog.csdn.net/nav/hardware/driver',
+    'https://blog.csdn.net/nav/hardware/hardwa-engineering',
+    'https://blog.csdn.net/nav/hardware/arm-1',
+    'https://blog.csdn.net/nav/hardware/fpga',
+    'https://blog.csdn.net/nav/embedded/stm32',
+    'https://blog.csdn.net/nav/embedded/mcu-0',
+    'https://blog.csdn.net/nav/embedded/iot-0',
+    'https://blog.csdn.net/nav/embedded/embedded-hardware',
+]
+
 class XPathCsdnNetSpider(scrapy.Spider):
     name = '137_csdn_net'
     site_id = 'csdn.net'
@@ -207,6 +218,9 @@ class XPathCsdnNetSpider(scrapy.Spider):
     entry_url = 'https://blog.csdn.net/'
     section_urls = [url for url, _label in SECTIONS]
     start_urls = section_urls
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['csdn.net', '*.csdn.net'],
@@ -427,6 +441,26 @@ class XPathCsdnNetSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     @staticmethod

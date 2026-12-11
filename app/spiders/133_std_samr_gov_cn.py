@@ -177,10 +177,44 @@ def _normalize_date(value):
         return ""
 
 
+_SYNCED_SECTION_URLS = [
+    'https://std.samr.gov.cn/org',
+    'https://std.samr.gov.cn/gb',
+    'https://std.samr.gov.cn/gb/gbOpinion',
+    'https://std.samr.gov.cn/gb/withdrawnReview',
+    'https://std.samr.gov.cn/gb/gbSuggestionPlan',
+    'https://std.samr.gov.cn/gfs/gfsSuggestionPlan',
+    'https://std.samr.gov.cn/gsm/gsmPlanPublic',
+    'https://std.samr.gov.cn/gb/gbqSuggestion',
+    'https://std.samr.gov.cn/gb/gbPlanDraft',
+    'https://std.samr.gov.cn/qbprop/introduce',
+    'https://std.samr.gov.cn/noc/nocHB',
+    'https://std.samr.gov.cn/noc/nocDB',
+    'https://std.samr.gov.cn/noc/nocCMR',
+    'https://std.samr.gov.cn/noc/nocPlan',
+    'https://std.samr.gov.cn/gb/gbProcessInfo',
+    'https://std.samr.gov.cn/gb/gbzProcessInfo',
+    'https://std.samr.gov.cn/gb/gbQuery',
+    'https://std.samr.gov.cn/org/orgTcQuery',
+    'https://std.samr.gov.cn/gsm/query',
+    'https://std.samr.gov.cn/gfs/query',
+    'https://std.samr.gov.cn/gj',
+    'https://std.samr.gov.cn/gj/news?op=ISO',
+    'https://std.samr.gov.cn/gj/orgCn?type=ISO',
+    'https://std.samr.gov.cn/gj/std?op=ISO',
+    'https://std.samr.gov.cn/gw',
+    'https://std.samr.gov.cn/gw/news?channelId=89',
+    'https://std.samr.gov.cn/gj/news?op=IEC',
+    'https://std.samr.gov.cn/gw/news?channelId=88',
+    'https://std.samr.gov.cn/gw/news?channelId=90',
+    'https://std.samr.gov.cn/gw/news?channelId=91',
+    'https://std.samr.gov.cn/gw/news?channelId=92',
+]
+
 class XPathStdSamrGovCnSpider(scrapy.Spider):
     name = '133_std_samr_gov_cn'
     site_id = 'std.samr.gov.cn'
-    site_name = 'std.samr.gov.cn'
+    site_name = '全国标准信息公共服务平台'
     site_type = 'standard'
     language = 'zh-CN'
     source_title = '国家标准公告'
@@ -192,6 +226,9 @@ class XPathStdSamrGovCnSpider(scrapy.Spider):
     # 站点唯一的新闻/公告类栏目就是“国家标准公告”，导航里的标准类型与办事服务不算栏目。
     section_urls = [SECTION_NOC_GB]
     start_urls = [SECTION_NOC_GB]
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     PAGE_SIZE = 100
     MAX_PAGES = 200  # 安全上限，防止接口异常时无限翻页；被截断会记 stats。

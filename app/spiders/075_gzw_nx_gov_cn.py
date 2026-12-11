@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,42 @@ class XPathGzwNxGovCnSpider(scrapy.Spider):
     source_site = 'http://gzw.nx.gov.cn/'
     allowed_domains = ['nx.gov.cn']
     entry_url = 'http://gzw.nx.gov.cn/'
-    section_urls = ['http://gzw.nx.gov.cn/']
+    section_urls = [
+        'http://gzw.nx.gov.cn/xwdt/szyw/',
+        'http://gzw.nx.gov.cn/gzjg/gzdt/',
+        'http://gzw.nx.gov.cn/xwdt/gzlt/',
+        'http://gzw.nx.gov.cn/zwgk/fdzdgknr/',
+        'http://gzw.nx.gov.cn/zcfg/flfg/',
+        'http://gzw.nx.gov.cn/zcfg/zcwj/',
+        'http://gzw.nx.gov.cn/zcfg/zcjd/',
+        'http://gzw.nx.gov.cn/gzjg/tzgg/',
+        'http://gzw.nx.gov.cn/zwgk/fdzdgknr/sjtb/',
+        'http://gzw.nx.gov.cn/xwdt/jcsp/',
+        'http://gzw.nx.gov.cn/zwgk/fdzdgknr/zcgkj/',
+        'http://gzw.nx.gov.cn/ddjs/',
+        'http://gzw.nx.gov.cn/xwdt/mtkgz/',
+        'http://gzw.nx.gov.cn/xwdt/tszs/',
+        'http://gzw.nx.gov.cn/',
+        'http://gzw.nx.gov.cn/zcfg/zcwj/gzwwj/',
+        'http://gzw.nx.gov.cn/zcfg/zcwj/zzq/',
+        'http://gzw.nx.gov.cn/zcfg/zcwj/gjjbw/',
+        'http://gzw.nx.gov.cn/zcfg/flfg/dnfl/',
+        'http://gzw.nx.gov.cn/zcfg/flfg/gjflfg/',
+        'http://gzw.nx.gov.cn/zcfg/flfg/dftlgz/',
+        'http://gzw.nx.gov.cn/zwgk/fdzdgknr/gfxwj/',
+        'http://gzw.nx.gov.cn/zwgk/fdzdgknr/bmyjs/',
+        'http://gzw.nx.gov.cn/zwgk/fdzdgknr/jytabl/',
+        'http://gzw.nx.gov.cn/zwgk/fdzdgknr/zwxx/',
+        'http://gzw.nx.gov.cn/zwgk/fdzdgknr/zqyj/',
+        'http://gzw.nx.gov.cn/zwgk/ndbg/',
+        'http://gzw.nx.gov.cn/xwdt/ztzl/gzsj/',
+        'http://gzw.nx.gov.cn/xwdt/ztzl/xxgcddesjwzqhjs/index.html',
+        'http://gzw.nx.gov.cn/xwdt/ztzl/aqsc/index.html',
+        'http://gzw.nx.gov.cn/xwdt/ztzl/njrcjngqzzqsgyqyyxrcsjzb/index.html',
+        'http://gzw.nx.gov.cn/xwdt/ztzl/xczx/gzdt/index.html',
+        'http://gzw.nx.gov.cn/xwdt/ztzl/xzscl/index.html',
+        'http://gzw.nx.gov.cn/gzjg/zfwzgzndbb/',
+    ]
     start_urls = ['http://gzw.nx.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +283,14 @@ class XPathGzwNxGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +314,24 @@ class XPathGzwNxGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

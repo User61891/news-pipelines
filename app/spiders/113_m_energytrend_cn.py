@@ -152,10 +152,29 @@ def _normalize_url(base_url, href):
     )
 
 
+_SYNCED_SECTION_URLS = [
+    'https://m.energytrend.cn/miservice/',
+    'https://m.energytrend.cn',
+    'https://www.energytrend.cn/news/',
+    'https://www.energytrend.cn/research/',
+    'https://www.energytrend.cn/pricequotes/',
+    'https://www.energytrend.cn/interview/',
+    'https://www.energytrend.cn/solars/',
+    'https://www.energytrend.cn/battery/',
+    'https://www.energytrend.cn/storage/',
+    'https://www.energytrend.cn/features/',
+    'https://www.energytrend.cn/event/',
+    'https://www.energytrend.cn/show-report/',
+    'https://www.energytrend.cn/knowledge/solar.html',
+    'https://www.energytrend.cn/knowledge/battery.html',
+    'https://www.energytrend.cn/knowledge/ev.html',
+    'https://www.energytrend.cn/knowledge/windenergy.html',
+]
+
 class XPathMEnergytrendCnSpider(scrapy.Spider):
     name = '113_m_energytrend_cn'
     site_id = 'm.energytrend.cn'
-    site_name = 'm.energytrend.cn'
+    site_name = '集邦新能源网'
     site_type = 'energy'
     language = 'zh-CN'
     source_title = 'm.energytrend.cn'
@@ -177,6 +196,9 @@ class XPathMEnergytrendCnSpider(scrapy.Spider):
         'https://m.energytrend.cn/storage.html',
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['energytrend.cn', '*.energytrend.cn'],
@@ -370,4 +392,24 @@ class XPathMEnergytrendCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

@@ -238,6 +238,10 @@ def _fragment_text(html_fragment):
     return _clean(" ".join(parts))
 
 
+_SYNCED_SECTION_URLS = [
+    'http://gzw.qinghai.gov.cn/',
+]
+
 class XPathGzwQinghaiGovCnSpider(scrapy.Spider):
     name = "111_gzw_qinghai_gov_cn"
     site_id = "gzw.qinghai.gov.cn"
@@ -252,6 +256,9 @@ class XPathGzwQinghaiGovCnSpider(scrapy.Spider):
     entry_url = "http://gzw.qinghai.gov.cn/"
     section_urls = [section[0] for section in SECTIONS]
     start_urls = section_urls
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     # 412/502 由 callback 自行处理并重试。
     handle_httpstatus_list = [400, 403, 412, 502]

@@ -268,6 +268,20 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'http://jsgzw.jiangsu.gov.cn/col/col11767/index.html',
+    'https://jsgzw.jiangsu.gov.cn/col/col11717/index.html',
+    'https://jsgzw.jiangsu.gov.cn/col/col61527/index.html',
+    'http://jsgzw.jiangsu.gov.cn/col/col92215/index.html',
+    'http://jsgzw.jiangsu.gov.cn/col/col85621/index.html',
+    'http://jsgzw.jiangsu.gov.cn/col/col85623/index.html',
+    'http://jsgzw.jiangsu.gov.cn/col/col85611/index.html',
+    'http://jsgzw.jiangsu.gov.cn/col/col88349/index.html',
+    'http://jsgzw.jiangsu.gov.cn/col/col90773/index.html',
+    'http://jsgzw.jiangsu.gov.cn/col/col93829/index.html',
+    'http://jsgzw.jiangsu.gov.cn/col/col11716/index.html',
+]
+
 class XPathJsgzwJiangsuGovCnSpider(scrapy.Spider):
     name = '090_jsgzw_jiangsu_gov_cn'
     site_id = 'jsgzw.jiangsu.gov.cn'
@@ -282,6 +296,9 @@ class XPathJsgzwJiangsuGovCnSpider(scrapy.Spider):
     entry_url = 'http://jsgzw.jiangsu.gov.cn/index.html'
     section_urls = _SECTION_URLS
     start_urls = list(_SECTION_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         # 站点只对本机开放 80 端口，443 连接超时；白名单收敛到本站。

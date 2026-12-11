@@ -258,10 +258,29 @@ def _date_from_text(raw):
     return ""
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.ndt-global.com/gas-pipelines/',
+    'https://www.ndt-global.com/technologies/cigma-x/',
+    'https://www.ndt-global.com/technologies/proton-phased-array-ultrasonic-service/',
+    'https://www.ndt-global.com/platforms/evo-platform/',
+    'https://www.ndt-global.com/applications/pipeline-cracks/',
+    'https://www.ndt-global.com/applications/pipeline-movement/',
+    'https://www.ndt-global.com/glossary/ultrasonic-technology',
+    'https://www.ndt-global.com/glossary/acoustic-resonance-technology',
+    'https://www.ndt-global.com/glossary/risk/',
+    'https://www.ndt-global.com/glossary/integrity/',
+    'https://www.ndt-global.com/applications/',
+    'https://www.ndt-global.com/asset-class/',
+    'https://www.ndt-global.com/resources/blog/',
+    'https://www.ndt-global.com/resources/case-study/',
+    'https://www.ndt-global.com/resources/white-paper/',
+    'https://www.ndt-global.com/resources/event/',
+]
+
 class NdtGlobalComSpider(scrapy.Spider):
     name = '150_ndt_global_com'
     site_id = 'ndt-global.com'
-    site_name = 'NDT Global'
+    site_name = 'NDT全球'
     site_type = 'inspect'
     language = 'en'
     source_title = 'NDT Global'
@@ -272,6 +291,9 @@ class NdtGlobalComSpider(scrapy.Spider):
     entry_url = _ENTRY_URL
     section_urls = list(_SECTION_URLS)
     start_urls = list(_SITEMAP_URLS) + list(_SECTION_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "LOG_LEVEL": "INFO",

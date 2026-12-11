@@ -248,6 +248,11 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.xny365.com/baike/',
+    'http://www.xny365.com/zt-光伏.html',
+]
+
 class XPathXny365ComSpider(scrapy.Spider):
     name = '117_xny365_com'
     site_id = 'xny365.com'
@@ -262,6 +267,9 @@ class XPathXny365ComSpider(scrapy.Spider):
     entry_url = 'https://www.xny365.com/'
     section_urls = _SECTION_URLS
     start_urls = list(_SECTION_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['xny365.com', '*.xny365.com'],

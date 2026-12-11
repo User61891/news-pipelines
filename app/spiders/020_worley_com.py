@@ -156,7 +156,7 @@ def _date_from_url(url):
 class WorleyComSpider(scrapy.Spider):
     name = '020_worley_com'
     site_id = 'worley.com'
-    site_name = 'Worley Group'
+    site_name = '沃利集团'
     site_type = 'tech'
     language = 'en'
     source_title = 'Worley Group'
@@ -165,7 +165,15 @@ class WorleyComSpider(scrapy.Spider):
     source_site = 'https://www.worley.com/'
     allowed_domains = ['worley.com']
     entry_url = 'https://www.worley.com/'
-    section_urls = ['https://worley.com/sitemap.xml']
+    section_urls = [
+        'https://www.worley.com/our-news/',
+        'https://www.worley.com/our-thinking/',
+        'https://www.worley.com/case-studies/',
+        'https://www.worley.com/en/insights/',
+        'https://www.worley.com/en/insights/our-news',
+        'https://www.worley.com/en/insights/our-thinking',
+        'https://www.worley.com/en/solutions/case-studies',
+    ]
     start_urls = ['https://worley.com/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -210,14 +218,15 @@ class WorleyComSpider(scrapy.Spider):
                 if sub:
                     yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for loc in selector.xpath("//*[local-name()='url']/*[local-name()='loc']/text()").getall():
-            url = loc.strip()
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
             if not url or url in self._seen:
                 continue
             self._seen.add(url)
             if self._excluded(url) or not self._is_detail(url):
                 continue
-            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url})
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
 
     def _excluded(self, url):
         return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
@@ -239,6 +248,8 @@ class WorleyComSpider(scrapy.Spider):
         content_md = html_to_markdown(content_html, url)
         images = html_images(content_html, url)
         date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
         section = self._section_for(url)
         yield {
             "title": title[:300],

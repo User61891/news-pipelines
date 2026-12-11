@@ -173,6 +173,29 @@ def _html_text(html_fragment):
     return _node_text(selector)
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.audit.gov.cn/n4/index.html',
+    'https://www.audit.gov.cn/n4/n10224811/index.html',
+    'https://www.audit.gov.cn/n5/index.html',
+    'https://www.audit.gov.cn/n11/n535/index.html',
+    'https://www.audit.gov.cn/gdnps/html/',
+    'https://www.audit.gov.cn/n6/index.html',
+    'https://www.audit.gov.cn/n7/index.html',
+    'https://www.audit.gov.cn/n7/n33/index.html',
+    'https://www.audit.gov.cn/n7/n1011/index.html',
+    'https://www.audit.gov.cn/n7/n34/index.html',
+    'https://www.audit.gov.cn/n10018889/index.html',
+    'https://www.audit.gov.cn/n10017770/index.html',
+    'https://www.audit.gov.cn/',
+    'https://www.audit.gov.cn/n4/n20/n524/index.html',
+    'https://www.audit.gov.cn/n4/n20/n526/index.html',
+    'https://www.audit.gov.cn/n5/n521/index.html',
+    'https://www.audit.gov.cn/n6/n36/n10083873/index.html',
+    'https://www.audit.gov.cn/n6/n36/n10083973/index.html',
+    'https://www.audit.gov.cn/n6/n36/n10084122/index.html',
+    'https://www.audit.gov.cn/n11/n562/index.html',
+]
+
 class XPathAuditGovCnSpider(scrapy.Spider):
     name = '077_audit_gov_cn'
     site_id = 'audit.gov.cn'
@@ -187,6 +210,9 @@ class XPathAuditGovCnSpider(scrapy.Spider):
     entry_url = 'https://www.audit.gov.cn/'
     section_urls = list(SECTION_URLS)
     start_urls = list(SECTION_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     # 每个栏目最多翻 200 页（含 index.html 首页），超出部分记录 stats，不做全局 URL 预算。
     max_pages_per_section = 200

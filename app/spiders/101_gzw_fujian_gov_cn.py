@@ -210,6 +210,37 @@ def _search_int(pattern, text):
     return int(match.group(1)) if match else 0
 
 
+_SYNCED_SECTION_URLS = [
+    'http://gzw.fujian.gov.cn/gzgk/sqsgzw/',
+    'http://gzw.fujian.gov.cn/gzgk/ssqy_1/',
+    'http://gzw.fujian.gov.cn/zwgk/',
+    'http://gzw.fujian.gov.cn/zwgk/gzdt/',
+    'http://gzw.fujian.gov.cn/zwgk/rsxx/',
+    'http://gzw.fujian.gov.cn/zwgk/xxgkzl/',
+    'http://gzw.fujian.gov.cn/zcjd/',
+    'http://gzw.fujian.gov.cn/hdjl/',
+    'http://gzw.fujian.gov.cn/hdjl/zxft/',
+    'http://gzw.fujian.gov.cn/hdjl/wsdc/',
+    'http://gzw.fujian.gov.cn/hdjl/myzj/',
+    'http://gzw.fujian.gov.cn/hdjl/zrxx/',
+    'http://gzw.fujian.gov.cn/gzgk/ssqy_1/fjsgsgljtyxgs/',
+    'http://gzw.fujian.gov.cn/gzgk/ssqy_1/fjstzkfjtyxzrgs/',
+    'http://gzw.fujian.gov.cn/gzgk/ssqy_1/fjsyjkgyxzrgs/',
+    'http://gzw.fujian.gov.cn/gzgk/ssqy_1/fjsnyjtyxzrgs/',
+    'http://gzw.fujian.gov.cn/gzgk/ssqy_1/fjsjtysjtyxzrgs/',
+    'http://gzw.fujian.gov.cn/gzgk/ssqy_1/fjsqcgyjtyxgs/',
+    'http://gzw.fujian.gov.cn/gzgk/ssqy_1/fjsdzxxjtyxgs/',
+    'http://gzw.fujian.gov.cn/gzgk/ssqy_1/fjscbgyjtyxgs/',
+    'http://gzw.fujian.gov.cn/gzgk/ssqy_1/fjjgjtyxzrgs/',
+    'http://gzw.fujian.gov.cn/gzgk/ssqy_1/fjslyfzjtyxzrgs/',
+    'http://gzw.fujian.gov.cn/gzgk/ssqy_1/fjszbcgjtyxgs/',
+    'http://gzw.fujian.gov.cn/gzgk/ssqy_1/fjssltzkfjtyxgs/',
+    'http://gzw.fujian.gov.cn/zwgk/gzdt/gzjg/',
+    'http://gzw.fujian.gov.cn/zwgk/xxgkzl/xxgkml/zjxx/',
+    'http://gzw.fujian.gov.cn/ztzl/xxxcgcddesjwzqhjs/',
+    'http://gzw.fujian.gov.cn/gzgk/',
+]
+
 class XPathGzwFujianGovCnSpider(scrapy.Spider):
     name = "101_gzw_fujian_gov_cn"
     site_id = "gzw.fujian.gov.cn"
@@ -249,6 +280,9 @@ class XPathGzwFujianGovCnSpider(scrapy.Spider):
         "http://gzw.fujian.gov.cn/zwgk/xxgkzl/zc/xzgfxwj/",  # 行政规范性文件
     ]
     start_urls = section_urls
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ["gzw.fujian.gov.cn"],
@@ -637,6 +671,26 @@ class XPathGzwFujianGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
 
     def _inc(self, key, count=1):

@@ -192,6 +192,27 @@ def _drop_boilerplate(node):
     return node
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.xizang.gov.cn/xwzx_406/',
+    'https://www.xizang.gov.cn/zwgk/',
+    'https://www.xizang.gov.cn/zmhd/',
+    'https://www.xizang.gov.cn/rsxz/',
+    'https://www.xizang.gov.cn/zwgk/xxgk_424/zxxxgk/',
+    'https://www.xizang.gov.cn/zwgk/xxfb/',
+    'https://www.xizang.gov.cn/zwgk/zdxxlygk/',
+    'https://www.xizang.gov.cn/zwgk/ldzc/',
+    'https://www.xizang.gov.cn/zwgk/zfsj/',
+    'https://www.xizang.gov.cn/zwgk/zfxxgk/',
+    'https://www.xizang.gov.cn/zwgk/xxgk_424/ysqgk/',
+    'https://www.xizang.gov.cn/zmhd/hygq/',
+    'https://www.xizang.gov.cn/zmhd/zxft_483/',
+    'https://www.xizang.gov.cn/zwgk/zfxxgk/fdzdgknr/zc/gz/',
+    'https://www.xizang.gov.cn/zwgk/zdxxlygk/czyjsgk/',
+    'https://www.xizang.gov.cn/zwgk/zfsj/tjfx/',
+    'https://www.xizang.gov.cn/zmhd/yjzj/',
+    'https://www.xizang.gov.cn/rsxz/gmjjhshfztjgb/',
+]
+
 class XPathXizangGovCnSpider(scrapy.Spider):
     name = '104_xizang_gov_cn'
     site_id = 'xizang.gov.cn'
@@ -232,6 +253,9 @@ class XPathXizangGovCnSpider(scrapy.Spider):
         'https://www.xizang.gov.cn/zwgk/zfxxgk/fdzdgknr/zc/xzgfxwj/',  # 行政规范性文件
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['xizang.gov.cn', '*.xizang.gov.cn'],

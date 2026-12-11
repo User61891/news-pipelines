@@ -175,6 +175,13 @@ def _clean_content_html(html_fragment):
     return cleaned, text
 
 
+_SYNCED_SECTION_URLS = [
+    'https://www.rosen-group.com/en',
+    'https://www.rosen-group.com/blog/',
+    'https://www.rosen-group.com/news/',
+    'https://www.rosen-group.com/media-and-events/',
+]
+
 class RosenGroupComSpider(scrapy.Spider):
     name = "145_rosen_group_com"
     site_id = "rosen-group.com"
@@ -196,6 +203,9 @@ class RosenGroupComSpider(scrapy.Spider):
     ]
     # 实际请求入口：sitemap 是本站唯一完整的文章发现/分页机制。
     start_urls = list(_SITEMAP_URLS)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     # sitemap index 递归的安全上限；超出会记录截断统计，不静默丢失。
     max_sitemap_files = 50

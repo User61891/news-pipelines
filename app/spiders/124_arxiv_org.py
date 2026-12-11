@@ -200,10 +200,63 @@ def _fragment_images(fragment, base_url):
     return images
 
 
+_SYNCED_SECTION_URLS = [
+    'https://arxiv.org/archive/astro-ph',
+    'https://arxiv.org/archive/cond-mat',
+    'https://arxiv.org/archive/nlin',
+    'https://arxiv.org/archive/nucl-ex',
+    'https://arxiv.org/archive/nucl-th',
+    'https://arxiv.org/archive/physics',
+    'https://arxiv.org/archive/quant-ph',
+    'https://arxiv.org/archive/math',
+    'https://arxiv.org/archive/stat',
+    'https://arxiv.org/archive/econ',
+    'https://arxiv.org/list/cs/recent',
+    'https://arxiv.org/list/math/recent',
+    'https://arxiv.org/list/physics/recent',
+    'https://arxiv.org/list/astro-ph/recent',
+    'https://arxiv.org/list/cond-mat/recent',
+    'https://arxiv.org/list/gr-qc/recent',
+    'https://arxiv.org/list/hep-ex/recent',
+    'https://arxiv.org/list/hep-lat/recent',
+    'https://arxiv.org/list/hep-ph/recent',
+    'https://arxiv.org/list/hep-th/recent',
+    'https://arxiv.org/list/math-ph/recent',
+    'https://arxiv.org/list/nlin/recent',
+    'https://arxiv.org/list/nucl-ex/recent',
+    'https://arxiv.org/list/nucl-th/recent',
+    'https://arxiv.org/list/quant-ph/recent',
+    'https://arxiv.org/list/q-bio/recent',
+    'https://arxiv.org/list/q-fin/recent',
+    'https://arxiv.org/list/stat/recent',
+    'https://arxiv.org/list/eess/recent',
+    'https://arxiv.org/list/econ/recent',
+    'https://arxiv.org/list/cs.RO/recent',
+    'https://arxiv.org/list/cs.NE/recent',
+    'https://arxiv.org/list/cs.MA/recent',
+    'https://arxiv.org/list/cs.IR/recent',
+    'https://arxiv.org/list/cs.SI/recent',
+    'https://arxiv.org/list/cs.CY/recent',
+    'https://arxiv.org/list/cs.SE/recent',
+    'https://arxiv.org/list/stat.ML/recent',
+    'https://arxiv.org/list/eess.AS/recent',
+    'https://arxiv.org/list/eess.IV/recent',
+    'https://arxiv.org/list/eess.SP/recent',
+    'https://arxiv.org/list/eess.SY/recent',
+    'https://arxiv.org/list/cs.DB/recent',
+    'https://arxiv.org/list/cs.DC/recent',
+    'https://arxiv.org/list/cs.DS/recent',
+    'https://arxiv.org/list/cs.HC/recent',
+    'https://arxiv.org/list/cs.NI/recent',
+    'https://arxiv.org/list/cs.CR/recent',
+    'https://arxiv.org/list/cs.PL/recent',
+    'https://arxiv.org/list/cs.OS/recent',
+]
+
 class XPathArxivOrgSpider(scrapy.Spider):
     name = '124_arxiv_org'
     site_id = 'arxiv.org'
-    site_name = 'arxiv.org'
+    site_name = 'arXiv'
     site_type = 'smart'
     language = 'en'
     source_title = 'arxiv.org'
@@ -219,6 +272,9 @@ class XPathArxivOrgSpider(scrapy.Spider):
         'https://arxiv.org/list/cs.CV/recent',
     ]
     start_urls = list(section_urls)
+    # 合并远端 c3a379f 飞书同步的栏目 URL，与本文件实测栏目去重后一并采集。
+    section_urls = list(dict.fromkeys([*section_urls, *_SYNCED_SECTION_URLS]))
+    start_urls = list(dict.fromkeys([*start_urls, *_SYNCED_SECTION_URLS]))
 
     custom_settings = {
         "SSRF_ALLOWED_HOSTS": ['arxiv.org', '*.arxiv.org'],
