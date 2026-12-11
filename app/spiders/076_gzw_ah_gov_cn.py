@@ -112,7 +112,11 @@ def _text_of(node):
 
 
 def _block_text(node):
-    """按块级节点提取正文纯文本，保留段落换行。"""
+    """按块级节点提取正文纯文本，保留段落换行。
+
+    部分稿件是“图片 + 直接文本节点”结构，叶子块匹配不到正文；
+    当块文本明显短于整节点文本时回退到整节点，避免只取到图片文件名。
+    """
     if node is None:
         return ""
     lines = []
@@ -120,9 +124,13 @@ def _block_text(node):
         text = _text_of(block)
         if text:
             lines.append(text)
-    if not lines:
-        return _text_of(node)
-    return "\n".join(lines)
+    block_text = "\n".join(lines)
+    whole_text = _text_of(node)
+    if not block_text:
+        return whole_text
+    if whole_text and len(block_text) < len(whole_text) * 0.8:
+        return whole_text
+    return block_text
 
 
 def _first_text(response, xpaths):

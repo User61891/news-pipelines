@@ -218,6 +218,20 @@ def _build_datetime(year, month, day, hour=0, minute=0, second=0):
         return ""
 
 
+_MAGAZINE_URL_RE = re.compile(r"/magazine/(\d{4})/([a-z]+)-\d{4}-vol-", re.I)
+
+
+def _date_from_magazine_url(url):
+    """旧杂志文章头部无日期时，用 URL 中的出版年月兜底（精确到月，不编造日）。"""
+    match = _MAGAZINE_URL_RE.search(url or "")
+    if not match:
+        return ""
+    month = _MONTHS.get(match.group(2).lower())
+    if not month:
+        return ""
+    return _build_datetime(int(match.group(1)), month, 1)
+
+
 def _normalize_date(value):
     text = _clean(value)
     if not text:
@@ -557,8 +571,10 @@ class XPathPgjonlineComSpider(scrapy.Spider):
                 if hero not in images:
                     images.append(hero)
 
-            publish_time = self._extract_date(response) or _normalize_date(
-                response.meta.get("list_date")
+            publish_time = (
+                self._extract_date(response)
+                or _normalize_date(response.meta.get("list_date"))
+                or _date_from_magazine_url(response.url)
             )
             section = _clean(response.meta.get("section")) or self.source_category
 

@@ -393,6 +393,13 @@ class XPathStdSamrGovCnSpider(scrapy.Spider):
             cleaned = _clean(text)
             if cleaned:
                 return cleaned
+        # 批量标准公告页的 p.ntitle 为空，用落款日期生成可区分的标题，
+        # 避免整页因缺标题被丢弃；日期来自页面真实落款，不编造。
+        for node in response.xpath(DETAIL_LUOKUAN_XPATH):
+            text = _node_text(node)
+            match = _DATE_RE.search(text)
+            if match:
+                return _clean(f"国家标准公告 {match.group(0)}")
         return ""
 
     def _extract_author(self, response):
