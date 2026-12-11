@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/[a-f0-9]{32}\.shtml",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,25 @@ class XPathGzwXinjiangGovCnSpider(scrapy.Spider):
     source_site = 'http://gzw.xinjiang.gov.cn/'
     allowed_domains = ['xinjiang.gov.cn']
     entry_url = 'http://gzw.xinjiang.gov.cn/'
-    section_urls = ['http://gzw.xinjiang.gov.cn/']
+    section_urls = [
+        'http://gzw.xinjiang.gov.cn/',
+        'https://gzw.xinjiang.gov.cn/gzw/gzyw/list_tj.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/zwyw/list_tj.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/jjyxqk/list_tj.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/zcwj/list_tj.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/zcjd/list_tj.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/gsgg/list_tj.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/ghjh/list_tj.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/xxgkml/zfxxgk_xxgkzd.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/mlgfxwj/zfxxgk_xxgkzd.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/mltjxx/zfxxgk_xxgkzd.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/mlczysjs/zfxxgk_xxgkzd.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/mlgzdt/zfxxgk_xxgkzd.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/mlqt/zfxxgk_xxgkzd.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/xxgknb/zfxxgk_xxgkzd.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/xxgkzd/zfxxgk_xxgkzd.shtml',
+        'https://gzw.xinjiang.gov.cn/gzw/qyzc/list_tj.shtml',
+    ]
     start_urls = ['http://gzw.xinjiang.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +266,14 @@ class XPathGzwXinjiangGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +297,24 @@ class XPathGzwXinjiangGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

@@ -82,7 +82,7 @@ def _int_header(response, name):
 class MearsNetSpider(scrapy.Spider):
     name = '013_mears_net'
     site_id = 'mears.net'
-    site_name = 'Mears Group, Inc.'
+    site_name = '米尔斯集团'
     site_type = 'tech'
     language = 'en'
     source_title = 'Mears Group, Inc.'
@@ -91,7 +91,10 @@ class MearsNetSpider(scrapy.Spider):
     source_site = 'https://mears.net/division/pipeline-integrity/'
     allowed_domains = ['mears.net']
     entry_url = 'https://mears.net/division/pipeline-integrity/'
-    section_urls = ['https://www.mears.net/wp-json/wp/v2/posts']
+    section_urls = [
+        'https://www.mears.net/wp-json/wp/v2/posts',
+        'https://www.mears.net/blog/',
+    ]
     start_urls = ['https://www.mears.net/wp-json/wp/v2/posts?per_page=50&page=1']
     strict_news_only = False
     target_content_types = ("application/json",)
@@ -164,6 +167,9 @@ class MearsNetSpider(scrapy.Spider):
         if not link:
             link = f"https://mears.net/division/pipeline-integrity/?p={post.get('id') or ''}"
         if not title and not content:
+            return None
+        if len(content) < 30:
+            # 内容过短（如只有面包屑/空正文），跳过
             return None
         content_md = html_to_markdown(content_html, link)
         images = html_images(content_html, link)

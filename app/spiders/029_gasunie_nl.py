@@ -21,14 +21,14 @@ from scrapy import Selector
 
 from app.html_markdown import html_images, html_to_markdown
 
-_SITEMAP_URLS = ['https://www.gasunie.nl/robots.txt/sitemap?lang=en_GB']
+_SITEMAP_URLS = ['https://www.gasunie.nl/sitemap.xml']
 
 # 命中任一才算内容详情页（为空 = 不额外过滤）
-_DETAIL_URL_RES = ['/en/news/[a-z0-9-]+$', '/en/newsletter/[a-z0-9-]+/[a-z0-9-]+$', '/en/expertise/[a-z0-9-]+/[a-z0-9-]+$']
+_DETAIL_URL_RES = ['/nieuws/[a-z0-9-]+$', '/nieuwsbrief/[a-z0-9-]+/[a-z0-9-]+$', '/expertise/[a-z0-9-]+/[a-z0-9-]+$']
 # 命中任一即排除（列表页 / 导航 / 附件）
 _EXCLUDE_URL_RES = ['\\.(pdf|jpe?g|png|gif|docx?|xlsx?|zip)(\\?|$)']
 # (URL 正则, 栏目名)：首个命中者写入 source_category
-_SECTION_RULES = [('/en/newsletter/', '新闻通讯'), ('/en/news/', '新闻'), ('/en/expertise/', '专家见解')]
+_SECTION_RULES = [('/nieuws/', '新闻'), ('/nieuwsbrief/', '新闻通讯'), ('/expertise/', '专家见解')]
 
 # 站点专属选择器，前置到通用选择器之前
 _DATE_XPATHS = ["//*[contains(@class,'meta-item-date')]//text()"]
@@ -156,7 +156,7 @@ def _date_from_url(url):
 class GasunieNlSpider(scrapy.Spider):
     name = '029_gasunie_nl'
     site_id = 'gasunie.nl'
-    site_name = 'Gasunie'
+    site_name = '荷兰天然气联合公司'
     site_type = 'pipe'
     language = 'en'
     source_title = 'Gasunie'
@@ -165,12 +165,36 @@ class GasunieNlSpider(scrapy.Spider):
     source_site = 'https://www.gasunie.nl/en'
     allowed_domains = ['gasunie.nl']
     entry_url = 'https://www.gasunie.nl/en'
-    section_urls = ['https://www.gasunie.nl/robots.txt/sitemap?lang=en_GB']
-    start_urls = ['https://www.gasunie.nl/robots.txt/sitemap?lang=en_GB']
+    section_urls = [
+        'https://www.gasunie.nl/nieuwsbrief',
+        'https://www.gasunie.nl/begrippenlijst',
+        'https://www.gasunie.nl/gasinfrastructuur/gastransport',
+        'https://www.gasunie.nl/organisatie/maatschappelijk-verantwoord-ondernemen',
+        'https://www.gasunie.nl/organisatie/gasunie-gebouw',
+        'https://www.gasunie.nl/nieuws',
+        'https://www.gasunie.nl/projecten/ace-terminal',
+        'https://www.gasunie.nl/projecten/aramis',
+        'https://www.gasunie.nl/projecten/co2next',
+        'https://www.gasunie.nl/projecten/eemsenergyterminal',
+        'https://www.gasunie.nl/projecten/eemsgas',
+        'https://www.gasunie.nl/projecten/gzi-next',
+        'https://www.gasunie.nl/projecten/hytap',
+        'https://www.gasunie.nl/projecten/ombouw',
+        'https://www.gasunie.nl/projecten/porthos',
+        'https://www.gasunie.nl/projecten/warmtelinq',
+        'https://www.gasunie.nl/slechtvalk',
+        'https://www.gasunie.nl/pers',
+        'https://www.gasunie.nl/en/newsletter/',
+        'https://www.gasunie.nl/en/news/',
+        'https://www.gasunie.nl/en/expertise/',
+        'https://www.gasunie.nl/en/gas-infrastructure/blog-247-energy',
+        'https://www.gasunie.nl/expertise/',
+    ]
+    start_urls = ['https://www.gasunie.nl/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
     news_url_keywords = ('news', 'press', 'media', 'insights', 'stories', 'blog', 'release', 'article', 'announcement', 'event', 'publication')
-    detail_url_patterns = ['/en/news/[a-z0-9-]+$', '/en/newsletter/[a-z0-9-]+/[a-z0-9-]+$', '/en/expertise/[a-z0-9-]+/[a-z0-9-]+$']
+    detail_url_patterns = ['/nieuws/[a-z0-9-]+$', '/nieuwsbrief/[a-z0-9-]+/[a-z0-9-]+$', '/expertise/[a-z0-9-]+/[a-z0-9-]+$']
     exclude_url_patterns = ['\\.(pdf|jpe?g|png|gif|docx?|xlsx?|zip)(\\?|$)']
 
     custom_settings = {
@@ -210,14 +234,15 @@ class GasunieNlSpider(scrapy.Spider):
                 if sub:
                     yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for loc in selector.xpath("//*[local-name()='url']/*[local-name()='loc']/text()").getall():
-            url = loc.strip()
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
             if not url or url in self._seen:
                 continue
             self._seen.add(url)
             if self._excluded(url) or not self._is_detail(url):
                 continue
-            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url})
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
 
     def _excluded(self, url):
         return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
@@ -239,6 +264,8 @@ class GasunieNlSpider(scrapy.Spider):
         content_md = html_to_markdown(content_html, url)
         images = html_images(content_html, url)
         date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
         section = self._section_for(url)
         yield {
             "title": title[:300],

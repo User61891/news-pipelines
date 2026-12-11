@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/article/\d+\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathNengyuanjieNetSpider(scrapy.Spider):
     name = '116_nengyuanjie_net'
     site_id = 'nengyuanjie.net'
-    site_name = 'nengyuanjie.net'
+    site_name = '能源界'
     site_type = 'energy'
     language = 'zh-CN'
     source_title = 'nengyuanjie.net'
@@ -137,7 +137,38 @@ class XPathNengyuanjieNetSpider(scrapy.Spider):
     source_site = 'https://www.nengyuanjie.net/'
     allowed_domains = ['nengyuanjie.net']
     entry_url = 'https://www.nengyuanjie.net/'
-    section_urls = ['https://www.nengyuanjie.net/']
+    section_urls = [
+        'http://www.nengyuanjie.net/series/youqi.html',
+        'http://www.nengyuanjie.net/series/meitan.html',
+        'http://www.nengyuanjie.net/series/huodian.html',
+        'http://www.nengyuanjie.net/series/dianwang.html',
+        'http://www.nengyuanjie.net/series/chuneng.html',
+        'http://www.nengyuanjie.net/series/jieneng.html',
+        'http://www.nengyuanjie.net/series/huanbao.html',
+        'http://www.nengyuanjie.net/series/hedian.html',
+        'http://www.nengyuanjie.net/series/fengdian.html',
+        'http://www.nengyuanjie.net/series/guangfu.html',
+        'http://www.nengyuanjie.net/series/guangre.html',
+        'http://www.nengyuanjie.net/series/shuidian.html',
+        'http://www.nengyuanjie.net/series/nengyuanhulianwang.html',
+        'http://www.nengyuanjie.net/series/xinnengyuanqiche.html',
+        'http://www.nengyuanjie.net/series/nengyuanjinrong.html',
+        'http://www.nengyuanjie.net/series/qingneng.html',
+        'https://www.nengyuanjie.net/',
+        'https://www.nengyuanjie.net/channel/6.html',
+        'https://www.nengyuanjie.net/channel/45.html',
+        'https://www.nengyuanjie.net/channel/46.html',
+        'https://www.nengyuanjie.net/channel/48.html',
+        'https://www.nengyuanjie.net/channel/49.html',
+        'https://www.nengyuanjie.net/channel/50.html',
+        'https://www.nengyuanjie.net/channel/51.html',
+        'https://www.nengyuanjie.net/channel/52.html',
+        'https://www.nengyuanjie.net/tag/105.html',
+        'https://www.nengyuanjie.net/tag/106.html',
+        'https://www.nengyuanjie.net/tag/145.html',
+        'https://www.nengyuanjie.net/tag/260.html',
+        'https://www.nengyuanjie.net/tag/296.html',
+    ]
     start_urls = ['https://www.nengyuanjie.net/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +279,14 @@ class XPathNengyuanjieNetSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +310,24 @@ class XPathNengyuanjieNetSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.shtml", r"/info/\d+/\d+\.htm")
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,39 @@ class XPathGzwShanxiGovCnSpider(scrapy.Spider):
     source_site = 'http://gzw.shanxi.gov.cn/'
     allowed_domains = ['shanxi.gov.cn']
     entry_url = 'http://gzw.shanxi.gov.cn/'
-    section_urls = ['http://gzw.shanxi.gov.cn/']
+    section_urls = [
+        'http://gzw.shanxi.gov.cn/jgqyml/',
+        'http://gzw.shanxi.gov.cn/xxgk/',
+        'http://gzw.shanxi.gov.cn/gzcy/',
+        'http://gzw.shanxi.gov.cn/xxgk/fdzdgknr/',
+        'http://gzw.shanxi.gov.cn/xxgk/ssqyxxgk/',
+        'http://gzw.shanxi.gov.cn/xwfb/dflzjs/',
+        'http://gzw.shanxi.gov.cn/xwfb/jgjs/',
+        'http://gzw.shanxi.gov.cn/zxhrdgz/',
+        'http://gzw.shanxi.gov.cn/zxhrdgz/wjjd/',
+        'http://gzw.shanxi.gov.cn/zxhrdgz/fzyd/',
+        'http://gzw.shanxi.gov.cn/bsxt/gpjzsctsjb/',
+        'http://gzw.shanxi.gov.cn/wzxg/nmgwqdh/',
+        'https://gzw.shanxi.gov.cn/xwfb/gzyw/',
+        'https://gzw.shanxi.gov.cn/xwfb/szdt/',
+        'https://gzw.shanxi.gov.cn/xwfb/tzgg/',
+        'https://gzw.shanxi.gov.cn/xwfb/wbjy/',
+        'https://gzw.shanxi.gov.cn/xwfb/rcgz/',
+        'https://gzw.shanxi.gov.cn/xwfb/qydj/',
+        'https://gzw.shanxi.gov.cn/xwfb/qyfz/',
+        'https://gzw.shanxi.gov.cn/zxhrdgz/fzyd/zywj/',
+        'https://gzw.shanxi.gov.cn/zxhrdgz/fzyd/qyfzdt/',
+        'https://gzw.shanxi.gov.cn/zxhrdgz/aqschyjgl/',
+        'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/aztfl/gfxwj/',
+        'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/aztfl/gzdt_5397/',
+        'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/aztfl/jytabl/',
+        'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/aztfl/czxx/czyjs_5403/',
+        'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/atcfl/ww/',
+        'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/atcfl/wh/',
+        'https://gzw.shanxi.gov.cn/xxgk/fdzdgknr/atcfl/qt/',
+        'https://gzw.shanxi.gov.cn/xxgk/gknb/',
+        'http://gzw.shanxi.gov.cn/',
+    ]
     start_urls = ['http://gzw.shanxi.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +280,14 @@ class XPathGzwShanxiGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +311,24 @@ class XPathGzwShanxiGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

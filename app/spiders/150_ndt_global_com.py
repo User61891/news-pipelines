@@ -156,7 +156,7 @@ def _date_from_url(url):
 class NdtGlobalComSpider(scrapy.Spider):
     name = '150_ndt_global_com'
     site_id = 'ndt-global.com'
-    site_name = 'NDT Global'
+    site_name = 'NDT全球'
     site_type = 'inspect'
     language = 'en'
     source_title = 'NDT Global'
@@ -165,7 +165,28 @@ class NdtGlobalComSpider(scrapy.Spider):
     source_site = 'https://www.ndt-global.com/'
     allowed_domains = ['ndt-global.com']
     entry_url = 'https://www.ndt-global.com/'
-    section_urls = ['https://www.ndt-global.com/sitemap.xml']
+    section_urls = [
+        'https://www.ndt-global.com/gas-pipelines/',
+        'https://www.ndt-global.com/technologies/cigma-x/',
+        'https://www.ndt-global.com/technologies/proton-phased-array-ultrasonic-service/',
+        'https://www.ndt-global.com/platforms/evo-platform/',
+        'https://www.ndt-global.com/applications/pipeline-cracks/',
+        'https://www.ndt-global.com/applications/pipeline-movement/',
+        'https://www.ndt-global.com/glossary/ultrasonic-technology',
+        'https://www.ndt-global.com/glossary/acoustic-resonance-technology',
+        'https://www.ndt-global.com/glossary/risk/',
+        'https://www.ndt-global.com/glossary/integrity/',
+        'https://www.ndt-global.com/applications/',
+        'https://www.ndt-global.com/asset-class/',
+        'https://www.ndt-global.com/resources/news/',
+        'https://www.ndt-global.com/resources/blog/',
+        'https://www.ndt-global.com/resources/case-study/',
+        'https://www.ndt-global.com/resources/white-paper/',
+        'https://www.ndt-global.com/resources/event/',
+        'https://www.ndt-global.com/resources/blogs/',
+        'https://www.ndt-global.com/resources/case-studies/',
+        'https://www.ndt-global.com/resources/events/',
+    ]
     start_urls = ['https://www.ndt-global.com/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -210,14 +231,15 @@ class NdtGlobalComSpider(scrapy.Spider):
                 if sub:
                     yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for loc in selector.xpath("//*[local-name()='url']/*[local-name()='loc']/text()").getall():
-            url = loc.strip()
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
             if not url or url in self._seen:
                 continue
             self._seen.add(url)
             if self._excluded(url) or not self._is_detail(url):
                 continue
-            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url})
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
 
     def _excluded(self, url):
         return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
@@ -239,6 +261,8 @@ class NdtGlobalComSpider(scrapy.Spider):
         content_md = html_to_markdown(content_html, url)
         images = html_images(content_html, url)
         date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
         section = self._section_for(url)
         yield {
             "title": title[:300],

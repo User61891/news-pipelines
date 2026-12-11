@@ -137,7 +137,48 @@ class XPathCmaGovCnSpider(scrapy.Spider):
     source_site = 'https://www.cma.gov.cn/'
     allowed_domains = ['cma.gov.cn']
     entry_url = 'https://www.cma.gov.cn/'
-    section_urls = ['https://www.cma.gov.cn/2011xwzx/2011xqxxw/2011xqxyw/']
+    section_urls = [
+        'http://www.cma.gov.cn/zfxxgk/gkzn/',
+        'https://www.cma.gov.cn/wmhd/',
+        'http://www.cma.gov.cn/zfxxgk/gknr/jgyzn/bmgk/index.html',
+        'http://www.cma.gov.cn/zfxxgk/gknr/jgyzn/jgsz/zsdw/index.html',
+        'http://www.cma.gov.cn/zfxxgk/gknr/jgyzn/jgsz/qsqxj/index.html',
+        'http://www.cma.gov.cn/gzk/index.html',
+        'http://www.cma.gov.cn/zfxxgk/gknr/czzjxx/',
+        'http://www.cma.gov.cn/zfxxgk/gknr/rsxx/',
+        'http://www.cma.gov.cn/zfxxgk/gknr/xzzf/',
+        'http://www.cma.gov.cn/zfxxgk/gknr/jytabl/',
+        'http://www.cma.gov.cn/zfxxgk/gknr/ghjh/',
+        'http://www.cma.gov.cn/personalCenter/?siteid=13#/login',
+        'https://www.cma.gov.cn/wmhd/gzly/',
+        'https://www.cma.gov.cn/wmhd/gzly/cjwt/',
+        'https://www.cma.gov.cn/zfxxgk/gkzd/',
+        'https://www.cma.gov.cn/zfxxgk/gknr/jgyzn/',
+        'https://www.cma.gov.cn/2011xwzx/2011xqxxw/2011xqxyw/',
+        'https://www.cma.gov.cn/2011xwzx/2011xqxxw/dzygwyyw/',
+        'https://www.cma.gov.cn/2011xwzx/ywfw/',
+        'https://www.cma.gov.cn/2011xwzx/2011xgzdt/',
+        'https://www.cma.gov.cn/2011xwzx/2011xmtjj/',
+        'https://www.cma.gov.cn/2011xwzx/2011xqxxw/2011xjctz/',
+        'https://www.cma.gov.cn/2011xwzx/2011xqxkj/2011xkjdt/',
+        'https://www.cma.gov.cn/2011xwzx/2011xqxxw/2011xzytq/',
+        'https://www.cma.gov.cn/wmhd/2011wzbft/2011wzxzb/',
+        'https://www.cma.gov.cn/wmhd/2011wzbft/2011wftzb/',
+        'https://www.cma.gov.cn/2011zwxx/2011zdflz/ywjj/',
+        'https://www.cma.gov.cn/2011zwxx/2011zdflz/2015qtgz/',
+        'https://www.cma.gov.cn/2011zwxx/2011zdflz/jczs/',
+        'https://www.cma.gov.cn/zfxxgk/zc/gz/',
+        'https://www.cma.gov.cn/zfxxgk/zc/xzgfxwj/',
+        'https://www.cma.gov.cn/zfxxgk/gknr/wjgk/gfxwj/',
+        'https://www.cma.gov.cn/zfxxgk/gknr/wjgk/zcjd/',
+        'https://www.cma.gov.cn/zfxxgk/gknr/flfgbz/',
+        'https://www.cma.gov.cn/zfxxgk/gknr/tfsjyd/',
+        'https://www.cma.gov.cn/zfxxgk/gknr/qxbg/',
+        'https://www.cma.gov.cn/zfxxgk/gknr/qtxx/',
+        'https://www.cma.gov.cn/zfxxgk/gknr/xzzf/qlqd/',
+        'https://www.cma.gov.cn/2011zwxx/2011ztzgg/',
+        'https://www.cma.gov.cn/zfxxgk/gknr/zdxmxx/',
+    ]
     start_urls = ['https://www.cma.gov.cn/2011xwzx/2011xqxxw/2011xqxyw/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +289,14 @@ class XPathCmaGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +320,24 @@ class XPathCmaGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

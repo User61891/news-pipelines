@@ -137,7 +137,55 @@ class XPathSafeGovCnSpider(scrapy.Spider):
     source_site = 'http://www.safe.gov.cn/'
     allowed_domains = ['safe.gov.cn']
     entry_url = 'http://www.safe.gov.cn/'
-    section_urls = ['http://www.safe.gov.cn/safe/ywfb/index.html']
+    section_urls = [
+        'http://www.safe.gov.cn/safe/whxw/index.html',
+        'http://www.safe.gov.cn/safe/ywfb/index.html',
+        'http://www.safe.gov.cn/safe/zcfgjd/index.html',
+        'http://www.safe.gov.cn/safe/sjjd/index.html',
+        'http://www.safe.gov.cn/safe/gkzk/index.html',
+        'http://www.safe.gov.cn/safe/zcfg/index.html',
+        'http://www.safe.gov.cn/safe/zh/index.html',
+        'http://www.safe.gov.cn/safe/jcxmwhzhgl/index.html',
+        'http://www.safe.gov.cn/safe/zbxmwhgl/index.html',
+        'http://www.safe.gov.cn/safe/gjsztj/index.html',
+        'http://www.safe.gov.cn/safe/jshywhscgl/index.html',
+        'http://www.safe.gov.cn/safe/whjcyfgsy/index.html',
+        'http://www.safe.gov.cn/safe/xxyxfgml/index.html',
+        'http://www.safe.gov.cn/safe/tjsj1/index.html',
+        'http://www.safe.gov.cn/safe/zggjszphb/index.html',
+        'http://www.safe.gov.cn/safe/sjbz/index.html',
+        'http://www.safe.gov.cn/safe/zgyhydwjrzcfz/index.html',
+        'http://www.safe.gov.cn/safe/whcb/index.html',
+        'http://www.safe.gov.cn/safe/zgcqydqwzdjghzz/index.html',
+        'http://www.safe.gov.cn/safe/zggjtztcb/index.html',
+        'http://www.safe.gov.cn/safe/yhjsh/index.html',
+        'http://www.safe.gov.cn/safe/gzhbdmyzslb/index.html',
+        'http://www.safe.gov.cn/safe/zgwzygmjjwhsr/index.html',
+        'http://www.safe.gov.cn/safe/zghyhfwmy/index.html',
+        'http://www.safe.gov.cn/safe/yhdkswsfk/index.html',
+        'http://www.safe.gov.cn/safe/rmbhlzjj/index.html',
+        'http://www.safe.gov.cn/safe/zgwzldygmjjwhsr/index.html',
+        'http://www.safe.gov.cn/safe/zgdwzqtzzcfgjdq/index.html',
+        'http://www.safe.gov.cn/safe/jrjgzjtz/index.html',
+        'http://www.safe.gov.cn/safe/zgwz/index.html',
+        'http://www.safe.gov.cn/safe/glxx1/index.html',
+        'http://www.safe.gov.cn/safe/szyw/index.html',
+        'http://www.safe.gov.cn/safe/tbts/index.html',
+        'http://www.safe.gov.cn/safe/jgdj/index.html',
+        'http://www.safe.gov.cn/safe/xzgfxwj/index.html',
+        'http://www.safe.gov.cn/safe/qtwj/index.html',
+        'http://www.safe.gov.cn/safe/yjsgk/index.html',
+        'http://www.safe.gov.cn/safe/ccqktb/index.html',
+        'http://www.safe.gov.cn/safe/jytabl/index.html',
+        'http://www.safe.gov.cn/safe/zfcg/index.html',
+        'http://www.safe.gov.cn/safe/zfxxgkbg/index.html',
+        'http://www.safe.gov.cn/safe/qtgksx/index.html',
+        'http://www.safe.gov.cn/safe/zt/index.html',
+        'http://www.safe.gov.cn/safe/cbw/index.html',
+        'http://www.safe.gov.cn/safe/zcwd/index.html',
+        'http://www.safe.gov.cn/safe/dczj/index.html',
+        'http://www.safe.gov.cn/safe/zgwhscjygk/index.html',
+    ]
     start_urls = ['http://www.safe.gov.cn/safe/ywfb/index.html']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +296,14 @@ class XPathSafeGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +327,24 @@ class XPathSafeGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

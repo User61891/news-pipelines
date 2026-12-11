@@ -137,7 +137,58 @@ class XPathGzwHainanGovCnSpider(scrapy.Spider):
     source_site = 'https://gzw.hainan.gov.cn/'
     allowed_domains = ['hainan.gov.cn']
     entry_url = 'https://gzw.hainan.gov.cn/'
-    section_urls = ['https://gzw.hainan.gov.cn/']
+    section_urls = [
+        'https://gzw.hainan.gov.cn/jbxxgk/',
+        'https://gzw.hainan.gov.cn/zxdt_27423/',
+        'https://gzw.hainan.gov.cn/tttj/',
+        'https://gzw.hainan.gov.cn/zxdt_27423/gsgg/',
+        'https://gzw.hainan.gov.cn/zxdt_27423/zwdt/',
+        'https://gzw.hainan.gov.cn/zxdt_27423/tpxw/',
+        'https://gzw.hainan.gov.cn/zxdt_27423/gwygzyw/',
+        'https://gzw.hainan.gov.cn/zwgk_23509/newxxgk_index.html',
+        'https://gzw.hainan.gov.cn/zwgk_23509/zfwj/',
+        'https://gzw.hainan.gov.cn/zwgk_23509/zwgkgzyd/',
+        'https://gzw.hainan.gov.cn/jdhy/',
+        'https://gzw.hainan.gov.cn/jdhy/zcjd/zxjd/',
+        'https://gzw.hainan.gov.cn/jdhy/zcjd/sptj/',
+        'https://gzw.hainan.gov.cn/jdhy/hygq/',
+        'https://gzw.hainan.gov.cn/jdhy/xwfbh/',
+        'https://gzw.hainan.gov.cn/zxfw_27525/qymd/',
+        'https://gzw.hainan.gov.cn/gzhd_27503/',
+        'https://gzw.hainan.gov.cn/gzhd_27503/zxdc/',
+        'https://gzw.hainan.gov.cn/gzhd_27503/zjjgfk/',
+        'https://gzw.hainan.gov.cn/gzhd_27503/ywzsk/',
+        'https://gzw.hainan.gov.cn/gzgz/',
+        'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/newxxgk_index.html',
+        'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/?ClassInfoId=2523',
+        'https://gzw.hainan.gov.cn/jbxxgk/ldxx/',
+        'https://gzw.hainan.gov.cn/zxfw_27525/qymd/zdjgqyml/',
+        'https://gzw.hainan.gov.cn/zxfw_27525/qymd/ssqywxjz/',
+        'http://gzw.hainan.gov.cn/rdzt_27541/gzgqcjd/index.html',
+        'http://gzw.hainan.gov.cn/rdzt_27541/yqft/',
+        'http://gzw.hainan.gov.cn/rdzt_27541/kgzxchr/',
+        'http://gzw.hainan.gov.cn/rdzt_27541/gzxf/',
+        'https://gzw.hainan.gov.cn/',
+        'https://gzw.hainan.gov.cn/gzgz/qydj/',
+        'https://gzw.hainan.gov.cn/gzgz/gqggzc/',
+        'https://gzw.hainan.gov.cn/gzgz/zhgl/',
+        'https://gzw.hainan.gov.cn/gzgz/gszl/',
+        'https://gzw.hainan.gov.cn/gzgz/hggl/',
+        'https://gzw.hainan.gov.cn/gzgz/rcgz/',
+        'https://gzw.hainan.gov.cn/gzgz/dshjs/',
+        'https://gzw.hainan.gov.cn/gzgz/zshz/',
+        'https://gzw.hainan.gov.cn/rdzt_27541/fpgj/',
+        'https://gzw.hainan.gov.cn/zwgk_23509/zfwj/bmwj/',
+        'https://gzw.hainan.gov.cn/zwgk_23509/gzsj/',
+        'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/1893/1998/list.html',
+        'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/1893/1901/list.html',
+        'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/1893/2529/list.html',
+        'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/1893/2530/list.html',
+        'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/1893/2531/list.html',
+        'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkml/1893/1898/list.html',
+        'https://gzw.hainan.gov.cn/zwgk_23509/sjkf/',
+        'https://gzw.hainan.gov.cn/zwgk_23509/gkbz/zfxxgkxgzd/newxxgk_index.html',
+    ]
     start_urls = ['https://gzw.hainan.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +299,14 @@ class XPathGzwHainanGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +330,24 @@ class XPathGzwHainanGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

@@ -137,7 +137,7 @@ def _normalize_date(value):
 class XPathPgjonlineComSpider(scrapy.Spider):
     name = '131_pgjonline_com'
     site_id = 'pgjonline.com'
-    site_name = 'pgjonline.com'
+    site_name = '管道与天然气杂志'
     site_type = 'robot'
     language = 'en'
     source_title = 'pgjonline.com'
@@ -146,7 +146,49 @@ class XPathPgjonlineComSpider(scrapy.Spider):
     source_site = 'https://pgjonline.com'
     allowed_domains = ['pgjonline.com']
     entry_url = 'https://pgjonline.com'
-    section_urls = ['https://pgjonline.com/sitemap.xml']
+    section_urls = [
+        'https://pgjonline.com/topics/technologyrd#',
+        'https://pgjonline.com/topics/regulation',
+        'https://pgjonline.com/topics/world',
+        'https://pgjonline.com/pages/e-newsletter-sign-up',
+        'https://pgjonline.com/resources/webcasts#',
+        'https://pgjonline.com/resources/whitepapers#',
+        'https://pgjonline.com/podcasts',
+        'https://pgjonline.com/special-reports#',
+        'https://pgjonline.com/resources/videos',
+        'https://pgjonline.com/events',
+        'https://pgjonline.com/news',
+        'https://pgjonline.com/sitemap.xml',
+        'https://pgjonline.com/topics/projects-operations',
+        'https://pgjonline.com/topics/projects-operations/construction',
+        'https://pgjonline.com/topics/projects-operations/expansion',
+        'https://pgjonline.com/topics/projects-operations/safety',
+        'https://pgjonline.com/topics/projects-operations/metering-measurement',
+        'https://pgjonline.com/topics/projects-operations/monitoring',
+        'https://pgjonline.com/topics/projects-operations/corrosion',
+        'https://pgjonline.com/topics/projects-operations/compression',
+        'https://pgjonline.com/topics/projects-operations/storage',
+        'https://pgjonline.com/topics/business-technology',
+        'https://pgjonline.com/topics/business-technology/natural-gas',
+        'https://pgjonline.com/topics/business-technology/processinglng',
+        'https://pgjonline.com/topics/business-technology/oil',
+        'https://pgjonline.com/topics/business-technology/offshore',
+        'https://pgjonline.com/topics/business-technology/subsea',
+        'https://pgjonline.com/topics/business-technology/hydrogen',
+        'https://pgjonline.com/topics/peopleperspectives',
+        'https://pgjonline.com/topics/regulatory-environment',
+        'https://pgjonline.com/topics/regulatory-environment/environment',
+        'https://pgjonline.com/topics/world/north-america',
+        'https://pgjonline.com/topics/world/central-south-america',
+        'https://pgjonline.com/topics/world/europe',
+        'https://pgjonline.com/topics/world/australia',
+        'https://pgjonline.com/topics/world/asiapacific',
+        'https://pgjonline.com/topics/world/russia-cis',
+        'https://pgjonline.com/topics/world/middle-east',
+        'https://pgjonline.com/topics/world/africa',
+        'https://pgjonline.com/topics/business-news',
+        'https://pgjonline.com/topics/company-news',
+    ]
     start_urls = ['https://pgjonline.com/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -286,4 +328,24 @@ class XPathPgjonlineComSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathArxivOrgSpider(scrapy.Spider):
     name = '124_arxiv_org'
     site_id = 'arxiv.org'
-    site_name = 'arxiv.org'
+    site_name = 'arXiv'
     site_type = 'smart'
     language = 'en'
     source_title = 'arxiv.org'
@@ -137,7 +137,62 @@ class XPathArxivOrgSpider(scrapy.Spider):
     source_site = 'https://arxiv.org'
     allowed_domains = ['arxiv.org']
     entry_url = 'https://arxiv.org'
-    section_urls = ['https://arxiv.org/list/cs.AI/recent', 'https://arxiv.org/list/cs.LG/recent', 'https://arxiv.org/list/cs.CL/recent', 'https://arxiv.org/list/cs.CV/recent']
+    section_urls = [
+        'https://arxiv.org/archive/astro-ph',
+        'https://arxiv.org/archive/cond-mat',
+        'https://arxiv.org/archive/nlin',
+        'https://arxiv.org/archive/nucl-ex',
+        'https://arxiv.org/archive/nucl-th',
+        'https://arxiv.org/archive/physics',
+        'https://arxiv.org/archive/quant-ph',
+        'https://arxiv.org/archive/math',
+        'https://arxiv.org/archive/stat',
+        'https://arxiv.org/archive/econ',
+        'https://arxiv.org/list/cs.AI/recent',
+        'https://arxiv.org/list/cs.LG/recent',
+        'https://arxiv.org/list/cs.CL/recent',
+        'https://arxiv.org/list/cs.CV/recent',
+        'https://arxiv.org/list/cs/recent',
+        'https://arxiv.org/list/math/recent',
+        'https://arxiv.org/list/physics/recent',
+        'https://arxiv.org/list/astro-ph/recent',
+        'https://arxiv.org/list/cond-mat/recent',
+        'https://arxiv.org/list/gr-qc/recent',
+        'https://arxiv.org/list/hep-ex/recent',
+        'https://arxiv.org/list/hep-lat/recent',
+        'https://arxiv.org/list/hep-ph/recent',
+        'https://arxiv.org/list/hep-th/recent',
+        'https://arxiv.org/list/math-ph/recent',
+        'https://arxiv.org/list/nlin/recent',
+        'https://arxiv.org/list/nucl-ex/recent',
+        'https://arxiv.org/list/nucl-th/recent',
+        'https://arxiv.org/list/quant-ph/recent',
+        'https://arxiv.org/list/q-bio/recent',
+        'https://arxiv.org/list/q-fin/recent',
+        'https://arxiv.org/list/stat/recent',
+        'https://arxiv.org/list/eess/recent',
+        'https://arxiv.org/list/econ/recent',
+        'https://arxiv.org/list/cs.RO/recent',
+        'https://arxiv.org/list/cs.NE/recent',
+        'https://arxiv.org/list/cs.MA/recent',
+        'https://arxiv.org/list/cs.IR/recent',
+        'https://arxiv.org/list/cs.SI/recent',
+        'https://arxiv.org/list/cs.CY/recent',
+        'https://arxiv.org/list/cs.SE/recent',
+        'https://arxiv.org/list/stat.ML/recent',
+        'https://arxiv.org/list/eess.AS/recent',
+        'https://arxiv.org/list/eess.IV/recent',
+        'https://arxiv.org/list/eess.SP/recent',
+        'https://arxiv.org/list/eess.SY/recent',
+        'https://arxiv.org/list/cs.DB/recent',
+        'https://arxiv.org/list/cs.DC/recent',
+        'https://arxiv.org/list/cs.DS/recent',
+        'https://arxiv.org/list/cs.HC/recent',
+        'https://arxiv.org/list/cs.NI/recent',
+        'https://arxiv.org/list/cs.CR/recent',
+        'https://arxiv.org/list/cs.PL/recent',
+        'https://arxiv.org/list/cs.OS/recent',
+    ]
     start_urls = ['https://arxiv.org/list/cs.AI/recent', 'https://arxiv.org/list/cs.LG/recent', 'https://arxiv.org/list/cs.CL/recent', 'https://arxiv.org/list/cs.CV/recent']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +303,14 @@ class XPathArxivOrgSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +334,24 @@ class XPathArxivOrgSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

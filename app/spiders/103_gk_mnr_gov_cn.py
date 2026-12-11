@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,44 @@ class XPathGkMnrGovCnSpider(scrapy.Spider):
     source_site = 'https://gk.mnr.gov.cn/'
     allowed_domains = ['mnr.gov.cn']
     entry_url = 'https://gk.mnr.gov.cn/'
-    section_urls = ['https://gk.mnr.gov.cn/']
+    section_urls = [
+        'https://gk.mnr.gov.cn/',
+        'https://www.mnr.gov.cn/dt/ywbb/',
+        'https://www.mnr.gov.cn/dt/dfdt/',
+        'https://www.mnr.gov.cn/dt/xwfb/xwfbh/',
+        'https://www.mnr.gov.cn/dt/td/',
+        'https://www.mnr.gov.cn/dt/lc/',
+        'https://www.mnr.gov.cn/dt/kc/',
+        'https://www.mnr.gov.cn/dt/hy/',
+        'https://www.mnr.gov.cn/dt/ch/',
+        'https://www.mnr.gov.cn/dt/dc/',
+        'https://www.mnr.gov.cn/dt/mtsy/',
+        'https://www.mnr.gov.cn/dt/zh/',
+        'https://www.mnr.gov.cn/zgzfxx/szyw/dt/',
+        'https://www.mnr.gov.cn/gk/tzgg/',
+        'https://www.mnr.gov.cn/gk/ghjh/',
+        'https://www.mnr.gov.cn/gk/czgk/',
+        'https://www.mnr.gov.cn/gk/czgk/bmyjs/',
+        'https://www.mnr.gov.cn/gk/czgk/ysdwyjs/',
+        'https://www.mnr.gov.cn/gk/czgk/zfcg/',
+        'https://www.mnr.gov.cn/gk/rsxx/',
+        'https://www.mnr.gov.cn/gk/rsxx/rsrm/',
+        'https://www.mnr.gov.cn/gk/jyta/',
+        'https://www.mnr.gov.cn/gk/jyta/jydf/',
+        'https://www.mnr.gov.cn/gk/jyta/tadf/',
+        'https://www.mnr.gov.cn/gk/jyta/ztqk/',
+        'https://www.mnr.gov.cn/gk/yjzj/',
+        'https://www.mnr.gov.cn/gk/zcjd/',
+        'https://www.mnr.gov.cn/fw/zwdt/gsgg/',
+        'https://www.mnr.gov.cn/fw/jggb/',
+        'https://www.mnr.gov.cn/sj/tjgb/',
+        'https://gk.mnr.gov.cn/zc/gz/',
+        'https://gk.mnr.gov.cn/zc/zxgfxwj/',
+        'https://gk.mnr.gov.cn/zc/qtwj/',
+        'https://www.mnr.gov.cn/dt/ft/',
+        'https://www.mnr.gov.cn/gk/czgk/zfcg/zbxx/',
+        'https://www.mnr.gov.cn/gk/czgk/zfcg/zbx/',
+    ]
     start_urls = ['https://gk.mnr.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +285,14 @@ class XPathGkMnrGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +316,24 @@ class XPathGkMnrGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

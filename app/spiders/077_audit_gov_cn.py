@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/n\d+/n\d+/c\d+/content\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,45 @@ class XPathAuditGovCnSpider(scrapy.Spider):
     source_site = 'https://www.audit.gov.cn/'
     allowed_domains = ['audit.gov.cn']
     entry_url = 'https://www.audit.gov.cn/'
-    section_urls = ['https://www.audit.gov.cn/']
+    section_urls = [
+        'https://www.audit.gov.cn/n4/index.html',
+        'https://www.audit.gov.cn/n4/n18/index.html',
+        'https://www.audit.gov.cn/n4/n19/index.html',
+        'https://www.audit.gov.cn/n4/n10224811/index.html',
+        'https://www.audit.gov.cn/n4/n20/index.html',
+        'https://www.audit.gov.cn/n4/n21/index.html',
+        'https://www.audit.gov.cn/n4/n1542/index.html',
+        'https://www.audit.gov.cn/n4/n24/index.html',
+        'https://www.audit.gov.cn/n5/index.html',
+        'https://www.audit.gov.cn/n5/n25/index.html',
+        'https://www.audit.gov.cn/n5/n26/index.html',
+        'https://www.audit.gov.cn/n11/n535/index.html',
+        'https://www.audit.gov.cn/gdnps/html/',
+        'https://www.audit.gov.cn/n6/index.html',
+        'https://www.audit.gov.cn/n6/n38/index.html',
+        'https://www.audit.gov.cn/n6/n40/index.html',
+        'https://www.audit.gov.cn/n6/n570/index.html',
+        'https://www.audit.gov.cn/n6/n1560/index.html',
+        'https://www.audit.gov.cn/n6/n39/index.html',
+        'https://www.audit.gov.cn/n6/n36/index.html',
+        'https://www.audit.gov.cn/n6/n37/index.html',
+        'https://www.audit.gov.cn/n6/n10019363/index.html',
+        'https://www.audit.gov.cn/n7/index.html',
+        'https://www.audit.gov.cn/n7/n33/index.html',
+        'https://www.audit.gov.cn/n7/n1011/index.html',
+        'https://www.audit.gov.cn/n7/n34/index.html',
+        'https://www.audit.gov.cn/n10018889/index.html',
+        'https://www.audit.gov.cn/n8/n28/index.html',
+        'https://www.audit.gov.cn/n10017770/index.html',
+        'https://www.audit.gov.cn/',
+        'https://www.audit.gov.cn/n4/n20/n524/index.html',
+        'https://www.audit.gov.cn/n4/n20/n526/index.html',
+        'https://www.audit.gov.cn/n5/n521/index.html',
+        'https://www.audit.gov.cn/n6/n36/n10083873/index.html',
+        'https://www.audit.gov.cn/n6/n36/n10083973/index.html',
+        'https://www.audit.gov.cn/n6/n36/n10084122/index.html',
+        'https://www.audit.gov.cn/n11/n562/index.html',
+    ]
     start_urls = ['https://www.audit.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +286,14 @@ class XPathAuditGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +317,24 @@ class XPathAuditGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

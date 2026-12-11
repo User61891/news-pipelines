@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathPpsaOnlineComSpider(scrapy.Spider):
     name = '147_ppsa_online_com'
     site_id = 'ppsa-online.com'
-    site_name = 'ppsa-online.com'
+    site_name = '清管产品与服务协会'
     site_type = 'inspect'
     language = 'en'
     source_title = 'ppsa-online.com'
@@ -137,7 +137,40 @@ class XPathPpsaOnlineComSpider(scrapy.Spider):
     source_site = 'https://www.ppsa-online.com/'
     allowed_domains = ['ppsa-online.com']
     entry_url = 'https://www.ppsa-online.com/'
-    section_urls = ['https://www.ppsa-online.com/newsletter']
+    section_urls = [
+        'https://www.ppsa-online.com/buyers-guide',
+        'https://www.ppsa-online.com/newsletter',
+        'https://www.ppsa-online.com/conference',
+        'https://www.ppsa-online.com/webinar',
+        'https://www.ppsa-online.com/papers',
+        'https://www.ppsa-online.com/ypp',
+        'https://www.ppsa-online.com/golf',
+        'https://www.ppsa-online.com/calendar',
+        'https://www.ppsa-online.com/joining-ppsa',
+        'https://www.ppsa-online.com/publications',
+        'https://www.ppsa-online.com/case-studies',
+        'https://www.ppsa-online.com/terminology',
+        'https://www.ppsa-online.com/buyers-guide/pig-mand_Mandrel-Pigs',
+        'https://www.ppsa-online.com/buyers-guide/pig-sphere_Spheres',
+        'https://www.ppsa-online.com/buyers-guide/pig-foam_Foam-Pigs',
+        'https://www.ppsa-online.com/buyers-guide/pig-hyp_Hyperbaric-Spheres',
+        'https://www.ppsa-online.com/buyers-guide/pig-cast_Solid-Cast-Pigs',
+        'https://www.ppsa-online.com/buyers-guide/comp-trapbarrel_Pig-Trap-barrel',
+        'https://www.ppsa-online.com/buyers-guide/comp-stees_Sphere-Flow-Tees',
+        'https://www.ppsa-online.com/buyers-guide/comp-traps_Pig-Sphere-Traps',
+        'https://www.ppsa-online.com/buyers-guide/comp-valves_Pig-Valves',
+        'https://www.ppsa-online.com/buyers-guide/comp-div_Diverters',
+        'https://www.ppsa-online.com/buyers-guide/comp-conv_Convergers-Wyes',
+        'https://www.ppsa-online.com/buyers-guide/comp-slift_Sphere-Lifters',
+        'https://www.ppsa-online.com/buyers-guide/serv-test_Testing',
+        'https://www.ppsa-online.com/buyers-guide/serv-cleangen_Cleaning-General',
+        'https://www.ppsa-online.com/buyers-guide/serv-decom_Decommissioning',
+        'https://www.ppsa-online.com/buyers-guide/serv-dry_Drying',
+        'https://www.ppsa-online.com/buyers-guide/serv-hottap_Hot-Tapping',
+        'https://www.ppsa-online.com/buyers-guide/serv-comm_Commissioning',
+        'https://www.ppsa-online.com/buyers-guide/serv-gel_Gel-Pigging',
+        'https://www.ppsa-online.com/buyers-guide/serv-rep_Pipeline-Repair',
+    ]
     start_urls = ['https://www.ppsa-online.com/newsletter']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +281,14 @@ class XPathPpsaOnlineComSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +312,24 @@ class XPathPpsaOnlineComSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

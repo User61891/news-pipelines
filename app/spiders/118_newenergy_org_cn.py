@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathNewenergyOrgCnSpider(scrapy.Spider):
     name = '118_newenergy_org_cn'
     site_id = 'newenergy.org.cn'
-    site_name = 'newenergy.org.cn'
+    site_name = '中国新能源网'
     site_type = 'energy'
     language = 'zh-CN'
     source_title = 'newenergy.org.cn'
@@ -137,7 +137,41 @@ class XPathNewenergyOrgCnSpider(scrapy.Spider):
     source_site = 'http://www.newenergy.org.cn'
     allowed_domains = ['newenergy.org.cn']
     entry_url = 'http://www.newenergy.org.cn'
-    section_urls = ['http://www.newenergy.org.cn']
+    section_urls = [
+        'http://www.newenergy.org.cn',
+        'http://newenergy.giec.cas.cn/tyn/',
+        'http://newenergy.giec.cas.cn/fn/',
+        'http://newenergy.giec.cas.cn/swzn/',
+        'http://newenergy.giec.cas.cn/hynxsdtrqshw/',
+        'http://newenergy.giec.cas.cn/xsdt/',
+        'http://newenergy.giec.cas.cn/cpyjs_15721/',
+        'http://newenergy.giec.cas.cn/zcfg/',
+        'http://newenergy.giec.cas.cn/jnjp/',
+        'http://newenergy.giec.cas.cn/cyxx/',
+        'http://newenergy.giec.cas.cn/hzxx/',
+        'http://newenergy.giec.cas.cn/zhdt/',
+        'http://newenergy.giec.cas.cn/zhjs/',
+        'http://newenergy.giec.cas.cn/xnyjz/yjdt/',
+        'http://newenergy.giec.cas.cn/tyn/jrjj/',
+        'http://newenergy.giec.cas.cn/tyn/gfdt/',
+        'http://newenergy.giec.cas.cn/tyn/grdt/',
+        'http://newenergy.giec.cas.cn/tyn/jcyy/',
+        'http://newenergy.giec.cas.cn/tyn/xydt/',
+        'http://newenergy.giec.cas.cn/tyn/hzxx_15703/',
+        'http://newenergy.giec.cas.cn/tyn/cpyjs/',
+        'http://newenergy.giec.cas.cn/fn/jrjj_15706/',
+        'http://newenergy.giec.cas.cn/fn/fndt/',
+        'http://newenergy.giec.cas.cn/fn/cydt/',
+        'http://newenergy.giec.cas.cn/fn/fnzy/',
+        'http://newenergy.giec.cas.cn/fn/cpyjs_15710/',
+        'http://newenergy.giec.cas.cn/swzn/jrjj_15712/',
+        'http://newenergy.giec.cas.cn/swzn/xydt_15713/',
+        'http://newenergy.giec.cas.cn/swzn/swrl/',
+        'http://newenergy.giec.cas.cn/swzn/swzfd/',
+        'http://newenergy.giec.cas.cn/swzn/jcyy_15716/',
+        'http://newenergy.giec.cas.cn/swzn/cp/',
+        'http://newenergy.giec.cas.cn/swzn/js/',
+    ]
     start_urls = ['http://www.newenergy.org.cn']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +282,14 @@ class XPathNewenergyOrgCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +313,24 @@ class XPathNewenergyOrgCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,36 @@ class XPathGzwHunanGovCnSpider(scrapy.Spider):
     source_site = 'http://gzw.hunan.gov.cn/'
     allowed_domains = ['hunan.gov.cn']
     entry_url = 'http://gzw.hunan.gov.cn/'
-    section_urls = ['http://gzw.hunan.gov.cn/']
+    section_urls = [
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/index.html',
+        'http://gzw.hunan.gov.cn/gzw/hdjl_71602/index.html',
+        'http://gzw.hunan.gov.cn/gzw/gzjg/gzyw/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/zn/index.html',
+        'http://gzw.hunan.gov.cn//xxgk_71571/ml/',
+        'http://gzw.hunan.gov.cn/',
+        'http://gzw.hunan.gov.cn/gzw/gzjg/toutiao/index.html',
+        'http://gzw.hunan.gov.cn/gzw/gzjg/gnyw/index.html',
+        'http://gzw.hunan.gov.cn/gzw/gzjg/szxqgz/index.html',
+        'http://gzw.hunan.gov.cn/gzw/gzjg/gqdt/index.html',
+        'http://gzw.hunan.gov.cn/gzw/gzjg/ddjs/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/tzgg/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/zcfg/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/zcjd/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/ghjh/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/rsxx/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/czxx/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/c102959/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/zdly/gyqycwxx/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/gzjb/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/yygl/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/jytabl/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/nb/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/ztzl/24837/52331/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/ztzl/djzl/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/ztzl/yasf/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/ztzl/shxytxjs/index.html',
+        'http://gzw.hunan.gov.cn/gzw/xxgk_71571/ztzl/qtlm/qtlm1/index.html',
+    ]
     start_urls = ['http://gzw.hunan.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +277,14 @@ class XPathGzwHunanGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +308,24 @@ class XPathGzwHunanGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

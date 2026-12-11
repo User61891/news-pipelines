@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathBbsGkongComSpider(scrapy.Spider):
     name = '136_bbs_gkong_com'
     site_id = 'bbs.gkong.com'
-    site_name = 'bbs.gkong.com'
+    site_name = '工控网论坛'
     site_type = 'elec'
     language = 'zh-CN'
     source_title = 'bbs.gkong.com'
@@ -137,7 +137,59 @@ class XPathBbsGkongComSpider(scrapy.Spider):
     source_site = 'http://www.bbs.gkong.com/'
     allowed_domains = ['gkong.com']
     entry_url = 'http://www.bbs.gkong.com/'
-    section_urls = ['http://bbs.gkong.com/list.aspx?Boardid=2']
+    section_urls = [
+        'http://bbs.gkong.com/list.aspx?Boardid=2',
+        'https://www.gkong.com/news/news_more.asp?news_class=000',
+        'https://www.gkong.com/news/news_more.asp?news_class=001',
+        'https://www.gkong.com/news/news_more.asp?news_class=016',
+        'https://www.gkong.com/news/news_more.asp?news_class=023',
+        'https://www.gkong.com/news/news_more.asp?news_class=009',
+        'https://www.gkong.com/news/news_more.asp?news_class=002',
+        'https://www.gkong.com/news/news_more.asp?news_class=004',
+        'https://www.gkong.com/news/news_more.asp?news_class=010',
+        'https://www.gkong.com/news/news_more.asp?news_class=011',
+        'https://www.gkong.com/news/news_more.asp?news_class=007',
+        'https://www.gkong.com/news/news_more.asp?news_class=008',
+        'https://www.gkong.com/news/news_more.asp?news_class=012',
+        'https://www.gkong.com/news/news_more.asp?news_class=014',
+        'https://bbs.gkong.com/list.aspx?Boardid=49',
+        'https://bbs.gkong.com/list.aspx?Boardid=25',
+        'https://bbs.gkong.com/list.aspx?Boardid=65',
+        'https://bbs.gkong.com/list.aspx?Boardid=104',
+        'https://bbs.gkong.com/list.aspx?Boardid=4',
+        'https://bbs.gkong.com/list.aspx?Boardid=81',
+        'https://bbs.gkong.com/list.aspx?Boardid=8',
+        'https://bbs.gkong.com/list.aspx?Boardid=33',
+        'https://bbs.gkong.com/list.aspx?Boardid=83',
+        'https://bbs.gkong.com/list.aspx?Boardid=56',
+        'https://bbs.gkong.com/list.aspx?Boardid=29',
+        'https://bbs.gkong.com/list.aspx?Boardid=9',
+        'https://bbs.gkong.com/list.aspx?Boardid=76',
+        'https://bbs.gkong.com/list.aspx?Boardid=72',
+        'https://bbs.gkong.com/list.aspx?Boardid=5',
+        'https://bbs.gkong.com/list.aspx?Boardid=78',
+        'https://bbs.gkong.com/list.aspx?Boardid=6',
+        'https://bbs.gkong.com/list.aspx?Boardid=7',
+        'https://bbs.gkong.com/list.aspx?Boardid=50',
+        'https://bbs.gkong.com/list.aspx?Boardid=37',
+        'https://bbs.gkong.com/list.aspx?Boardid=88',
+        'https://bbs.gkong.com/list.aspx?Boardid=44',
+        'https://bbs.gkong.com/list.aspx?Boardid=77',
+        'https://bbs.gkong.com/list.aspx?Boardid=71',
+        'https://bbs.gkong.com/list.aspx?Boardid=86',
+        'https://bbs.gkong.com/list.aspx?Boardid=3',
+        'https://bbs.gkong.com/list.aspx?Boardid=10',
+        'https://bbs.gkong.com/list.aspx?Boardid=15',
+        'https://bbs.gkong.com/list.aspx?Boardid=57',
+        'https://bbs.gkong.com/list.aspx?Boardid=58',
+        'https://bbs.gkong.com/list.aspx?Boardid=101',
+        'https://bbs.gkong.com/list.aspx?Boardid=103',
+        'https://bbs.gkong.com/list.aspx?Boardid=105',
+        'https://bbs.gkong.com/list.aspx?Boardid=106',
+        'https://bbs.gkong.com/list.aspx?Boardid=122',
+        'https://bbs.gkong.com/list.aspx?Boardid=164',
+        'https://bbs.gkong.com/list.aspx?Boardid=166',
+    ]
     start_urls = ['http://bbs.gkong.com/list.aspx?Boardid=2']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +300,14 @@ class XPathBbsGkongComSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +331,24 @@ class XPathBbsGkongComSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

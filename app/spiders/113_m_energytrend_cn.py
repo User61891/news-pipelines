@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathMEnergytrendCnSpider(scrapy.Spider):
     name = '113_m_energytrend_cn'
     site_id = 'm.energytrend.cn'
-    site_name = 'm.energytrend.cn'
+    site_name = '集邦新能源网'
     site_type = 'energy'
     language = 'zh-CN'
     source_title = 'm.energytrend.cn'
@@ -137,7 +137,33 @@ class XPathMEnergytrendCnSpider(scrapy.Spider):
     source_site = 'https://m.energytrend.cn'
     allowed_domains = ['energytrend.cn']
     entry_url = 'https://m.energytrend.cn'
-    section_urls = ['https://m.energytrend.cn']
+    section_urls = [
+        'https://m.energytrend.cn/miservice/',
+        'https://m.energytrend.cn/news/',
+        'https://m.energytrend.cn/research/',
+        'https://m.energytrend.cn/pricequotes/',
+        'https://m.energytrend.cn/interview/',
+        'https://m.energytrend.cn/event/',
+        'https://m.energytrend.cn/solars.html',
+        'https://m.energytrend.cn/battery.html',
+        'https://m.energytrend.cn/storage.html',
+        'https://m.energytrend.cn/features/',
+        'https://m.energytrend.cn',
+        'https://www.energytrend.cn/news/',
+        'https://www.energytrend.cn/research/',
+        'https://www.energytrend.cn/pricequotes/',
+        'https://www.energytrend.cn/interview/',
+        'https://www.energytrend.cn/solars/',
+        'https://www.energytrend.cn/battery/',
+        'https://www.energytrend.cn/storage/',
+        'https://www.energytrend.cn/features/',
+        'https://www.energytrend.cn/event/',
+        'https://www.energytrend.cn/show-report/',
+        'https://www.energytrend.cn/knowledge/solar.html',
+        'https://www.energytrend.cn/knowledge/battery.html',
+        'https://www.energytrend.cn/knowledge/ev.html',
+        'https://www.energytrend.cn/knowledge/windenergy.html',
+    ]
     start_urls = ['https://m.energytrend.cn']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +274,14 @@ class XPathMEnergytrendCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +305,24 @@ class XPathMEnergytrendCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

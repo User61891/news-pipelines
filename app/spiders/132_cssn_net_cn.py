@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/productDetail/[a-f0-9]{32}",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathCssnNetCnSpider(scrapy.Spider):
     name = '132_cssn_net_cn'
     site_id = 'cssn.net.cn'
-    site_name = 'cssn.net.cn'
+    site_name = '中国标准服务网'
     site_type = 'standard'
     language = 'zh-CN'
     source_title = 'cssn.net.cn'
@@ -137,7 +137,38 @@ class XPathCssnNetCnSpider(scrapy.Spider):
     source_site = 'https://www.cssn.net.cn/cssn/index'
     allowed_domains = ['cssn.net.cn']
     entry_url = 'https://www.cssn.net.cn/cssn/index'
-    section_urls = ['https://www.cssn.net.cn/cssn/index']
+    section_urls = [
+        'https://www.cssn.net.cn/cssn/lex',
+        'https://www.cssn.net.cn/cssn/senior_search',
+        'https://www.cssn.net.cn/cssn/batch',
+        'https://www.cssn.net.cn/cssn/list?a104=CN-GB&orderby=-a101',
+        'https://www.cssn.net.cn/q',
+        'https://www.cssn.net.cn/cssn/promote',
+        'https://www.cssn.net.cn/cssn/index',
+        'https://www.cssn.net.cn/cssn/list?sub_type=ST_N_CSIC&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?sub_type=ST_N_DB&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=CN-TUANTI&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=IX-ISO&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=IX-IEC&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=US-ASTM&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=DE-DIN&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=US-SAE&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=KR-KS&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=US-CFR&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=IX-EURLEX&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=RU-LEX&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=KR-LEX&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=CH-LEX&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=ID-LEX&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=VN-LEX&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=ZA-ACT&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=GB-BSI&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=RU-GOST&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=AU-AS&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=CA-CSA&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=US-ANSI&orderby=-a101',
+        'https://www.cssn.net.cn/cssn/list?a104=NZ-NZS&orderby=-a101',
+    ]
     start_urls = ['https://www.cssn.net.cn/cssn/index']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -250,11 +281,14 @@ class XPathCssnNetCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -278,4 +312,24 @@ class XPathCssnNetCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

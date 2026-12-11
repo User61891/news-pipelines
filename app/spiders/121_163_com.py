@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPath163ComSpider(scrapy.Spider):
     name = '121_163_com'
     site_id = '163.com'
-    site_name = '163.com'
+    site_name = '网易新闻'
     site_type = 'smart'
     language = 'zh-CN'
     source_title = '163.com'
@@ -137,7 +137,35 @@ class XPath163ComSpider(scrapy.Spider):
     source_site = 'https://www.163.com/dy/article/I0GOI5VS0518C444.html?spss=dy_author'
     allowed_domains = ['163.com']
     entry_url = 'https://www.163.com/dy/article/I0GOI5VS0518C444.html?spss=dy_author'
-    section_urls = ['https://news.163.com/']
+    section_urls = [
+        'https://news.163.com/',
+        'https://news.163.com/domestic/',
+        'https://news.163.com/world/',
+        'https://news.163.com/shehui/',
+        'https://war.163.com/',
+        'https://news.163.com/air/',
+        'https://tech.163.com/',
+        'https://tech.163.com/smart/',
+        'https://tech.163.com/it/',
+        'https://tech.163.com/internet/',
+        'https://tech.163.com/telecom/',
+        'https://tech.163.com/5g/',
+        'https://tech.163.com/special/S1554800475317/',
+        'https://money.163.com/',
+        'https://money.163.com/stock/',
+        'https://money.163.com/special/00252G50/macro.html',
+        'https://money.163.com/special/00252C1E/gjcj.html',
+        'https://money.163.com/hkstock/',
+        'https://money.163.com/ipo/',
+        'https://money.163.com/special/caijingyuanchuang/',
+        'https://sports.163.com/',
+        'https://auto.163.com/',
+        'https://edu.163.com/',
+        'https://jiankang.163.com/',
+        'https://digi.163.com/',
+        'https://mobile.163.com/',
+        'https://gov.163.com/',
+    ]
     start_urls = ['https://news.163.com/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +276,14 @@ class XPath163ComSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +307,24 @@ class XPath163ComSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

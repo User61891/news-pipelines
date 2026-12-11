@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,78 @@ class XPathMojGovCnSpider(scrapy.Spider):
     source_site = 'https://www.moj.gov.cn/'
     allowed_domains = ['moj.gov.cn']
     entry_url = 'https://www.moj.gov.cn/'
-    section_urls = ['https://www.moj.gov.cn/']
+    section_urls = [
+        'https://www.moj.gov.cn/jgsz/jgszbldjs/',
+        'https://www.moj.gov.cn/jgsz/gjjwzsfbjjz/',
+        'https://www.moj.gov.cn/jgsz/jgszjgtj/',
+        'https://www.moj.gov.cn/jgsz/jgszzsdw/',
+        'https://www.moj.gov.cn/pub/sfbgw/qmyfzg/',
+        'https://www.moj.gov.cn/qmyfzg/qmyfzgjcbs/',
+        'https://www.moj.gov.cn/qmyfzg/fzgzzffz/',
+        'https://www.moj.gov.cn/qmyfzg/fzgzfzdy/',
+        'https://www.moj.gov.cn/qmyfzg/fzgzfzdc/',
+        'https://www.moj.gov.cn/pub/sfbgw/zwxxgk/zfxxgkzc/index.html',
+        'https://www.moj.gov.cn/zwfw/zwfwlscz/',
+        'https://www.moj.gov.cn/zwfw/zwfwgzbl/',
+        'https://www.moj.gov.cn/zwfw/zwfwrmtj/',
+        'https://www.moj.gov.cn/zwfw/zwfwsfjd/',
+        'https://www.moj.gov.cn/zwfw/zwfwsfxzalk/',
+        'https://www.moj.gov.cn/zwfw/zwfwsfbzwfwpt/',
+        'https://www.moj.gov.cn/pub/sfbgw/lfyjzj/',
+        'https://www.moj.gov.cn/lfyjzj/lflfyjzj/',
+        'https://www.moj.gov.cn/pub/sfbgw/hdjl/',
+        'https://www.moj.gov.cn/hdjl/hdjlwmly/',
+        'https://www.moj.gov.cn/hdjl/hdjltsjb/',
+        'https://www.moj.gov.cn/hdjl/hdjlwsxf/',
+        'https://www.moj.gov.cn/gwxw/ttxw/',
+        'https://www.moj.gov.cn/qmyfzg/',
+        'https://www.moj.gov.cn/gwxw/xwyw/',
+        'https://www.moj.gov.cn/fzgz/',
+        'https://www.moj.gov.cn/zwxxgk/fdzdgknr/fdzdgknrtzwj/',
+        'https://www.moj.gov.cn/pub/sfbgw/zwxxgk/fdzdgknr/fdzdgknrlzyj/index.html',
+        'https://www.moj.gov.cn/zwxxgk/fdzdgknr/fdzdgknrzkly/',
+        'https://www.moj.gov.cn/',
+        'https://www.moj.gov.cn/pub/sfbgw/gwxw/ttxw/',
+        'https://www.moj.gov.cn/pub/sfbgw/gwxw/xwyw/',
+        'https://www.moj.gov.cn/pub/sfbgw/gwxw/xwyw/szywszxx/',
+        'https://www.moj.gov.cn/pub/sfbgw/gwxw/xwyw/ywzfyw/',
+        'https://www.moj.gov.cn/pub/sfbgw/gwxw/xwyw/szywbnyw/',
+        'https://www.moj.gov.cn/pub/sfbgw/qmyfzg/qmyfzgjcbs/',
+        'https://www.moj.gov.cn/pub/sfbgw/qmyfzg/fzgzzffz/',
+        'https://www.moj.gov.cn/pub/sfbgw/qmyfzg/fzgzfzdy/',
+        'https://www.moj.gov.cn/pub/sfbgw/qmyfzg/fzgzfzdc/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/fzgzxzlf/fzgzlfgz/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/fzgzxzlf/fzgzbagz/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/fzgzxzzf/fzgzfygz/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/fzgzxzzf/fzgzxzzfxtjd/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/fzgzxszx/fzgzjygl/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/fzgzxszx/fzgzsqjz/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/fzgzxszx/fzgzjdgl/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/fzgzggflfwx/fzgzpfyyfzl/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/fzgzggflfwx/fzgzrmcycjfz/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/fzgzggflfwx/fzgzggflfw/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/fzgzggflfwx/fzgzlsgz/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/fzgzggflfwx/fzgzflzyzgks/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/swfz/swfzgjcf/',
+        'https://www.moj.gov.cn/pub/sfbgw/fzgz/fzgzqt/fzgzgjhz/',
+        'https://www.moj.gov.cn/pub/sfbgw/flfggz/flfggzfgjd/',
+        'https://www.moj.gov.cn/pub/sfbgw/flfggz/flfggzbmgz/',
+        'https://www.moj.gov.cn/pub/sfbgw/flfggz/flfggzdfzwgz/',
+        'https://www.moj.gov.cn/pub/sfbgw/flfggz/flfggzflty/fltysfxzxgflfg/',
+        'https://www.moj.gov.cn/pub/sfbgw/zcjd/',
+        'https://www.moj.gov.cn/pub/sfbgw/zwgkxwfbh/',
+        'https://www.moj.gov.cn/pub/sfbgw/lfyjzj/lflfyjzj/',
+        'https://www.moj.gov.cn/pub/sfbgw/zwxxgk/fdzdgknr/fdzdgknrtzwj/',
+        'https://www.moj.gov.cn/pub/sfbgw/zwxxgk/fdzdgknr/fdzdgknrghjh/',
+        'https://www.moj.gov.cn/pub/sfbgw/zwxxgk/fdzdgknr/fdzdgknrczzj/',
+        'https://www.moj.gov.cn/pub/sfbgw/zwxxgk/fdzdgknr/fdzdgknrtjxx/',
+        'https://www.moj.gov.cn/pub/sfbgw/zwxxgk/fdzdgknr/fdzdgknrjyta/',
+        'https://www.moj.gov.cn/pub/sfbgw/zwxxgk/fdzdgknr/fdzdgknrxzxk/',
+        'https://www.moj.gov.cn/pub/sfbgw/zwxxgk/fdzdgknr/fdzdgknrcfqz/',
+        'https://www.moj.gov.cn/pub/sfbgw/zwxxgk/fdzdgknr/fdzdgknrjdhy/',
+        'https://www.moj.gov.cn/pub/sfbgw/zwxxgk/zfxxgkzc/index.html?type=2',
+        'https://www.moj.gov.cn/pub/sfbgw/zwxxgk/zfxxgkgzndbg/',
+    ]
     start_urls = ['https://www.moj.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +319,14 @@ class XPathMojGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +350,24 @@ class XPathMojGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

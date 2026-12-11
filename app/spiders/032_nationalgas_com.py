@@ -156,7 +156,7 @@ def _date_from_url(url):
 class NationalgasComSpider(scrapy.Spider):
     name = '032_nationalgas_com'
     site_id = 'nationalgas.com'
-    site_name = 'National Grid Gas plc'
+    site_name = '英国国家电网天然气'
     site_type = 'pipe'
     language = 'en'
     source_title = 'National Grid Gas plc'
@@ -165,7 +165,23 @@ class NationalgasComSpider(scrapy.Spider):
     source_site = 'https://www.nationalgas.com/'
     allowed_domains = ['nationalgas.com']
     entry_url = 'https://www.nationalgas.com/'
-    section_urls = ['https://nationalgas.com/sitemap.xml']
+    section_urls = [
+        'https://www.nationalgas.com/metering',
+        'https://www.nationalgas.com/premtech',
+        'https://www.nationalgas.com/future-energy/futuregrid',
+        'https://www.nationalgas.com/biomethane',
+        'https://www.nationalgas.com/innovation',
+        'https://www.nationalgas.com/innovation/value-delivered',
+        'https://www.nationalgas.com/innovation/innovate-us',
+        'https://www.nationalgas.com/media',
+        'https://www.nationalgas.com/future-energy/market-development',
+        'https://www.nationalgas.com/media/news',
+        'https://www.nationalgas.com/media/publications',
+        'https://www.nationalgas.com/our-policies',
+        'https://www.nationalgas.com/ngm-latest-news',
+        'https://www.nationalgas.com/operational-news',
+        'https://www.nationalgas.com/about-us/investors',
+    ]
     start_urls = ['https://nationalgas.com/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -210,14 +226,15 @@ class NationalgasComSpider(scrapy.Spider):
                 if sub:
                     yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for loc in selector.xpath("//*[local-name()='url']/*[local-name()='loc']/text()").getall():
-            url = loc.strip()
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
             if not url or url in self._seen:
                 continue
             self._seen.add(url)
             if self._excluded(url) or not self._is_detail(url):
                 continue
-            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url})
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
 
     def _excluded(self, url):
         return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
@@ -239,6 +256,8 @@ class NationalgasComSpider(scrapy.Spider):
         content_md = html_to_markdown(content_html, url)
         images = html_images(content_html, url)
         date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
         section = self._section_for(url)
         yield {
             "title": title[:300],

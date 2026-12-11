@@ -64,16 +64,26 @@ class PlaywrightRenderer:
             launch = {
                 "headless": self._headless,
                 # 去掉 navigator.webdriver 等自动化痕迹，降低被反爬识别的概率。
-                "args": ["--disable-blink-features=AutomationControlled"],
+                # --disable-extensions 禁用系统 Chrome 的广告拦截/内容拦截扩展（否则对部分
+                # 政府域名会报 net::ERR_BLOCKED_BY_CLIENT，导致渲染拿不到内容）。
+                "args": [
+                    "--disable-blink-features=AutomationControlled",
+                    "--disable-extensions",
+                ],
             }
-            # 优先用系统 Chrome，其次 Edge（Windows 必装），都不行再回落 playwright 自带内核。
-            for channel in (self._channel, "msedge"):
+            # 优先用 Playwright 自带 Chromium（干净内核，无系统 Chrome 的扩展/网络拦截，
+            # 能正常渲染 npc.gov.cn / sasac.gov.cn 等政府站）；不可用再回落到系统
+            # Chrome / Edge（无需 playwright install 下载内核）。
+            for channel in (None, self._channel, "msedge"):
                 try:
-                    self._browser = self._pw.chromium.launch(channel=channel, **launch)
-                    logger.info("Playwright 浏览器已启动（channel=%s）", channel)
+                    if channel:
+                        self._browser = self._pw.chromium.launch(channel=channel, **launch)
+                    else:
+                        self._browser = self._pw.chromium.launch(**launch)
+                    logger.info("Playwright 浏览器已启动（channel=%s）", channel or "chromium")
                     break
                 except Exception as exc:  # noqa: BLE001 - 逐个尝试可用内核
-                    logger.warning("Playwright channel=%s 启动失败：%r", channel, exc)
+                    logger.warning("Playwright channel=%s 启动失败：%r", channel or "chromium", exc)
                     self._browser = None
             if self._browser is None:
                 self._browser = self._pw.chromium.launch(**launch)

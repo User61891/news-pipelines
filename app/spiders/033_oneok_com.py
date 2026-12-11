@@ -156,7 +156,7 @@ def _date_from_url(url):
 class OneokComSpider(scrapy.Spider):
     name = '033_oneok_com'
     site_id = 'oneok.com'
-    site_name = 'ONEOK'
+    site_name = '欧尼克'
     site_type = 'pipe'
     language = 'en'
     source_title = 'ONEOK'
@@ -165,7 +165,27 @@ class OneokComSpider(scrapy.Spider):
     source_site = 'https://www.oneok.com/'
     allowed_domains = ['oneok.com']
     entry_url = 'https://www.oneok.com/'
-    section_urls = ['https://www.oneok.com/sitemap.xml']
+    section_urls = [
+        'https://www.oneok.com/customers/ngl',
+        'https://www.oneok.com/public-awareness/public-awareness-and-pipeline-safety',
+        'https://www.oneok.com/public-awareness/damage-prevention',
+        'https://www.oneok.com/public-awareness/helpful-links',
+        'https://www.oneok.com/public-awareness/pipeline-integrity',
+        'https://www.oneok.com/public-awareness/safety-data-sheets',
+        'https://www.oneok.com/public-awareness/community-support',
+        'https://www.oneok.com/press-releases/',
+        'https://www.oneok.com/stories/',
+        'https://www.oneok.com/earnings/',
+        'https://www.oneok.com/our-people/',
+        'https://www.oneok.com/community/',
+        'https://www.oneok.com/projects-and-operations/',
+        'https://www.oneok.com/Newsroom',
+        'https://ir.oneok.com/news-and-events/press-releases/2026',
+        'https://www.oneok.com/Newsroom/press-releases',
+        'https://ir.oneok.com/news-and-events/press-releases/2025',
+        'https://ir.oneok.com/news-and-events/press-releases/2024',
+        'https://ir.oneok.com/news-and-events/press-releases/2023',
+    ]
     start_urls = ['https://www.oneok.com/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -210,14 +230,15 @@ class OneokComSpider(scrapy.Spider):
                 if sub:
                     yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for loc in selector.xpath("//*[local-name()='url']/*[local-name()='loc']/text()").getall():
-            url = loc.strip()
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
             if not url or url in self._seen:
                 continue
             self._seen.add(url)
             if self._excluded(url) or not self._is_detail(url):
                 continue
-            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url})
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
 
     def _excluded(self, url):
         return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
@@ -239,6 +260,8 @@ class OneokComSpider(scrapy.Spider):
         content_md = html_to_markdown(content_html, url)
         images = html_images(content_html, url)
         date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
         section = self._section_for(url)
         yield {
             "title": title[:300],

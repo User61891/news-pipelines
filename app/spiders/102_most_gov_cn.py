@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,54 @@ class XPathMostGovCnSpider(scrapy.Spider):
     source_site = 'https://www.most.gov.cn/'
     allowed_domains = ['most.gov.cn']
     entry_url = 'https://www.most.gov.cn/'
-    section_urls = ['https://www.most.gov.cn/']
+    section_urls = [
+        'https://www.most.gov.cn/',
+        'https://www.most.gov.cn/kjbgz/',
+        'https://www.most.gov.cn/dfkj/',
+        'https://www.most.gov.cn/dfkj/dfkjyw/dfzxdt/',
+        'https://www.most.gov.cn/xwzx/xwfb/',
+        'https://www.most.gov.cn/xwzx/fbhyg/',
+        'https://www.most.gov.cn/xwzx/twzb/',
+        'https://www.most.gov.cn/mtjj/mtzf/',
+        'https://www.most.gov.cn/mtjj/ztjj/',
+        'https://www.most.gov.cn/tztg/',
+        'https://www.most.gov.cn/szyw/',
+        'https://www.most.gov.cn/szyw/yw/',
+        'https://www.most.gov.cn/szyw/zsjzshhd/',
+        'https://www.most.gov.cn/satp/gjkjflfg/',
+        'https://www.most.gov.cn/satp/kjzc/zh/',
+        'https://www.most.gov.cn/satp/kjzc/kjjhgl/',
+        'https://www.most.gov.cn/satp/kjzc/qykjcx/',
+        'https://www.most.gov.cn/satp/kjzc/kjjl/',
+        'https://www.most.gov.cn/satp/kjzc/gjkjhz/',
+        'https://www.most.gov.cn/satp/kjzc/kjjdycxjs/',
+        'https://www.most.gov.cn/satp/kjzcjd/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/flfg/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/bmgz/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/gfxwj/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/fgzc/zcjd/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/kjtjbg/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/bmyjs/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/gjkjjl/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/qtwj/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/xxgknb/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/zfwzndbb/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/jyta/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/xzcf/',
+        'https://www.most.gov.cn/zxgz/cxdc/index.html',
+        'https://www.most.gov.cn/zxgz/tjcw/',
+        'https://www.most.gov.cn/zxgz/kjrcgz/',
+        'https://www.most.gov.cn/zxgz/kxjspj/kptztg/',
+        'https://www.most.gov.cn/zxgz/kycxjs/kycxgzdt/',
+        'https://www.most.gov.cn/zxgz/jgdj/djyw/',
+        'https://www.most.gov.cn/zxgz/jgdj/dflz/',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/gjkjgh/index.html',
+        'https://www.most.gov.cn/xxgk/xinxifenlei/fdzdgknr/gjkjjl/gjkjjlsj/',
+        'https://www.most.gov.cn/ztzl/hykxjjs/index.html',
+        'https://www.most.gov.cn/zxgz/jscxgc/index.html',
+    ]
     start_urls = ['https://www.most.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +295,14 @@ class XPathMostGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +326,24 @@ class XPathMostGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

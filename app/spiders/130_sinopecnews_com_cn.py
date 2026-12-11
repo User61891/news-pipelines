@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathSinopecnewsComCnSpider(scrapy.Spider):
     name = '130_sinopecnews_com_cn'
     site_id = 'sinopecnews.com.cn'
-    site_name = 'sinopecnews.com.cn'
+    site_name = '中国石化新闻网'
     site_type = 'robot'
     language = 'zh-CN'
     source_title = 'sinopecnews.com.cn'
@@ -137,7 +137,35 @@ class XPathSinopecnewsComCnSpider(scrapy.Spider):
     source_site = 'http://www.sinopecnews.com.cn'
     allowed_domains = ['sinopecnews.com.cn']
     entry_url = 'http://www.sinopecnews.com.cn'
-    section_urls = ['http://www.sinopecnews.com.cn']
+    section_urls = [
+        'http://www.sinopecnews.com.cn/xnews/node_61039.html',
+        'http://www.sinopecnews.com.cn/xnews/node_61040.html',
+        'http://www.sinopecnews.com.cn/xnews/node_61043.html',
+        'http://www.sinopecnews.com.cn/xnews/node_60990.html',
+        'http://www.sinopecnews.com.cn/xnews/node_74016.html',
+        'http://www.sinopecnews.com.cn',
+        'http://www.sinopecnews.com.cn/xnews/node_61036.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200429.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200430.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200431.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200441.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200438.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200439.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200440.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200435.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200436.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200437.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200444.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200443.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200432.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200433.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200434.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200421.html',
+        'http://www.sinopecnews.com.cn/xnews/node_200470.html',
+        'http://www.sinopecnews.com.cn/zhuanti/node_200488.html',
+        'http://www.sinopecnews.com.cn/zhuanti/node_201298.html',
+        'http://www.sinopecnews.com.cn/zhuanti/node_201023.html',
+    ]
     start_urls = ['http://www.sinopecnews.com.cn']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +276,14 @@ class XPathSinopecnewsComCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +307,24 @@ class XPathSinopecnewsComCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

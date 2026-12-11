@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathChina5eComSpider(scrapy.Spider):
     name = '115_china5e_com'
     site_id = 'china5e.com'
-    site_name = 'china5e.com'
+    site_name = '中国能源网'
     site_type = 'energy'
     language = 'zh-CN'
     source_title = 'china5e.com'
@@ -137,7 +137,60 @@ class XPathChina5eComSpider(scrapy.Spider):
     source_site = 'https://www.china5e.com/'
     allowed_domains = ['china5e.com']
     entry_url = 'https://www.china5e.com/'
-    section_urls = ['https://www.china5e.com/']
+    section_urls = [
+        'https://www.china5e.com/energy-economy/',
+        'https://www.china5e.com/energy-economy/macroeconomy/',
+        'https://www.china5e.com/energy-economy/stock/',
+        'https://www.china5e.com/oil-gas/',
+        'https://www.china5e.com/oil-gas/general/',
+        'https://www.china5e.com/oil-gas/oil/',
+        'https://www.china5e.com/oil-gas/gas/',
+        'https://www.china5e.com/oil-gas/coal-bed-gas/',
+        'https://www.china5e.com/oil-gas/shale-gas-and-oil/',
+        'https://www.china5e.com/coal/',
+        'https://www.china5e.com/coal/general/',
+        'https://www.china5e.com/coal/coal-mining/',
+        'https://www.china5e.com/coal/coal-transportation/',
+        'https://www.china5e.com/coal/coal-chemical/',
+        'https://www.china5e.com/coal/coal-safety/',
+        'https://www.china5e.com/power/',
+        'https://www.china5e.com/power/general/',
+        'https://www.china5e.com/power/coal-fire/',
+        'https://www.china5e.com/power/nuclear-power/',
+        'https://www.china5e.com/power/hydro-power/',
+        'https://www.china5e.com/power/thermal-power/',
+        'https://www.china5e.com/power/power-gird/',
+        'https://www.china5e.com/power/smart-grid/',
+        'https://www.china5e.com/new-energy/',
+        'https://www.china5e.com/new-energy/general/',
+        'https://www.china5e.com/new-energy/solar-power/',
+        'https://www.china5e.com/new-energy/wind-energy/',
+        'https://www.china5e.com/new-energy/biomass-energy/',
+        'https://www.china5e.com/new-energy/geothermy/',
+        'https://www.china5e.com/new-energy/stored-energy/',
+        'https://www.china5e.com/new-energy/clean-energy-vehicles/',
+        'https://www.china5e.com/new-energy/others/',
+        'https://www.china5e.com/energy-conservation/',
+        'https://www.china5e.com/energy-conservation/general/',
+        'https://www.china5e.com/energy-conservation/energy-conservation-and-emission-reduction/',
+        'https://www.china5e.com/energy-conservation/environmental-protection/',
+        'https://www.china5e.com/',
+        'https://www.china5e.com/information/',
+        'https://www.china5e.com/energy-economy/energy-strategy/',
+        'https://www.china5e.com/new-energy/hydrogen/',
+        'https://www.china5e.com/energy-conservation/recycle-economy/',
+        'https://www.china5e.com/carbon-neutrality/general/',
+        'https://www.china5e.com/carbon-neutrality/carbon-trading/',
+        'https://www.china5e.com/carbon-neutrality/carbon-management/',
+        'https://www.china5e.com/carbon-neutrality/carbon-policy/',
+        'https://www.china5e.com/carbon-neutrality/enterprise-action/',
+        'https://www.china5e.com/distributed-energy/general/',
+        'https://www.china5e.com/distributed-energy/renewable-energy/',
+        'https://www.china5e.com/energy-conservation/energy-conservation-service/',
+        'https://www.china5e.com/carbon-neutrality/carbon-finance/',
+        'https://www.china5e.com/carbon-neutrality/carbon-consultant/',
+        'https://www.china5e.com/distributed-energy/triple-support/',
+    ]
     start_urls = ['https://www.china5e.com/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +301,14 @@ class XPathChina5eComSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +332,24 @@ class XPathChina5eComSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

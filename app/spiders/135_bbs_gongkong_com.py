@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathBbsGongkongComSpider(scrapy.Spider):
     name = '135_bbs_gongkong_com'
     site_id = 'bbs.gongkong.com'
-    site_name = 'bbs.gongkong.com'
+    site_name = '工控论坛'
     site_type = 'elec'
     language = 'zh-CN'
     source_title = 'bbs.gongkong.com'
@@ -137,7 +137,21 @@ class XPathBbsGongkongComSpider(scrapy.Spider):
     source_site = 'http://www.bbs.gongkong.com/'
     allowed_domains = ['gongkong.com']
     entry_url = 'http://www.bbs.gongkong.com/'
-    section_urls = ['http://bbs.gongkong.com/']
+    section_urls = [
+        'http://bbs.gongkong.com/',
+        'http://bbs.gongkong.com/NewestUpdate.htm',
+        'http://bbs.gongkong.com/NewestTopic.htm',
+        'http://bbs.gongkong.com/NewestOptimization.htm',
+        'http://bbs.gongkong.com/NewestEssence.htm',
+        'http://bbs.gongkong.com/NewestResort.htm',
+        'http://www.gongkong.com/news/list/0_1.html',
+        'http://www.gongkong.com/news/list/1_1.html',
+        'http://www.gongkong.com/news/list/2_1.html',
+        'http://www.gongkong.com/news/list/6_1.html',
+        'http://www.gongkong.com/Manufacturing/Consult',
+        'http://www.gongkong.com/Manufacturing/Policy',
+        'http://www.gongkong.com/Manufacturing/Example',
+    ]
     start_urls = ['http://bbs.gongkong.com/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -249,11 +263,14 @@ class XPathBbsGongkongComSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -277,4 +294,24 @@ class XPathBbsGongkongComSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathStandardRobotsComSpider(scrapy.Spider):
     name = '127_standard_robots_com'
     site_id = 'standard-robots.com'
-    site_name = 'standard-robots.com'
+    site_name = '斯坦德机器人'
     site_type = 'robot'
     language = 'en'
     source_title = 'standard-robots.com'
@@ -137,7 +137,15 @@ class XPathStandardRobotsComSpider(scrapy.Spider):
     source_site = 'https://www.standard-robots.com'
     allowed_domains = ['standard-robots.com']
     entry_url = 'https://www.standard-robots.com'
-    section_urls = ['https://www.standard-robots.com']
+    section_urls = [
+        'https://www.standard-robots.com',
+        'https://en.standard-robots.com/blog',
+        'https://en.standard-robots.com/blog/cid-1.html',
+        'https://en.standard-robots.com/blog/cid-2.html',
+        'https://standard-robots.com/blog',
+        'https://standard-robots.com/blog/cid-1.html',
+        'https://standard-robots.com/blog/cid-2.html',
+    ]
     start_urls = ['https://www.standard-robots.com']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -250,11 +258,14 @@ class XPathStandardRobotsComSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -278,4 +289,24 @@ class XPathStandardRobotsComSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

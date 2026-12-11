@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathCsdnNetSpider(scrapy.Spider):
     name = '137_csdn_net'
     site_id = 'csdn.net'
-    site_name = 'csdn.net'
+    site_name = 'CSDN'
     site_type = 'elec'
     language = 'zh-CN'
     source_title = 'csdn.net'
@@ -137,7 +137,20 @@ class XPathCsdnNetSpider(scrapy.Spider):
     source_site = 'http://www.csdn.net/'
     allowed_domains = ['csdn.net']
     entry_url = 'http://www.csdn.net/'
-    section_urls = ['https://blog.csdn.net/']
+    section_urls = [
+        'https://blog.csdn.net/',
+        'https://blog.csdn.net/nav/hardware',
+        'https://blog.csdn.net/nav/hardware/driver',
+        'https://blog.csdn.net/nav/hardware/hardwa-engineering',
+        'https://blog.csdn.net/nav/hardware/arm-1',
+        'https://blog.csdn.net/nav/hardware/fpga',
+        'https://blog.csdn.net/nav/embedded',
+        'https://blog.csdn.net/nav/embedded/stm32',
+        'https://blog.csdn.net/nav/embedded/mcu-0',
+        'https://blog.csdn.net/nav/embedded/iot-0',
+        'https://blog.csdn.net/nav/embedded/embedded-hardware',
+        'https://blog.csdn.net/nav/3c-hardware',
+    ]
     start_urls = ['https://blog.csdn.net/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +261,14 @@ class XPathCsdnNetSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +292,24 @@ class XPathCsdnNetSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

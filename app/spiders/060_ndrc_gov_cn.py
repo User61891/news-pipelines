@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,51 @@ class XPathNdrcGovCnSpider(scrapy.Spider):
     source_site = 'https://www.ndrc.gov.cn/'
     allowed_domains = ['ndrc.gov.cn']
     entry_url = 'https://www.ndrc.gov.cn/'
-    section_urls = ['https://www.ndrc.gov.cn/']
+    section_urls = [
+        'https://www.ndrc.gov.cn/xwdt/xwfb/',
+        'https://www.ndrc.gov.cn/xwdt/szyw/',
+        'https://www.ndrc.gov.cn/xwdt/tzgg/',
+        'https://www.ndrc.gov.cn/xwdt/spfg/',
+        'https://www.ndrc.gov.cn/fggz/fzzlgh/',
+        'https://www.ndrc.gov.cn/xwdt/dt/sjdt/',
+        'https://www.ndrc.gov.cn/xwdt/dt/dfdt/',
+        'https://www.ndrc.gov.cn/xxgk/',
+        'https://www.ndrc.gov.cn/xxgk/zcfb/',
+        'https://www.ndrc.gov.cn/xxgk/jd/',
+        'https://www.ndrc.gov.cn/xxgk/wjk/',
+        'https://www.ndrc.gov.cn/xxgk/wjk/index.html?tab=gg',
+        'https://www.ndrc.gov.cn/wsdwhfz/',
+        'https://www.ndrc.gov.cn/fggz/',
+        'https://www.ndrc.gov.cn/fgsj/',
+        'https://www.ndrc.gov.cn/hdjl/',
+        'https://www.ndrc.gov.cn/hdjl/yjzq/',
+        'https://www.ndrc.gov.cn/hdjl/wsgsjdc/',
+        'https://www.ndrc.gov.cn/hdjl/lyxd/',
+        'https://www.ndrc.gov.cn/',
+        'https://www.ndrc.gov.cn/xwdt/dt/wlddt/',
+        'https://www.ndrc.gov.cn/xxgk/zcfb/fzggwl/',
+        'https://www.ndrc.gov.cn/xxgk/zcfb/ghxwj/',
+        'https://www.ndrc.gov.cn/xxgk/zcfb/ghwb/',
+        'https://www.ndrc.gov.cn/xxgk/zcfb/gg/',
+        'https://www.ndrc.gov.cn/xxgk/zcfb/tz/',
+        'https://www.ndrc.gov.cn/xxgk/jd/jd/',
+        'https://www.ndrc.gov.cn/fggz/dqzx/dkzyyhz/',
+        'https://www.ndrc.gov.cn/fggz/jggl/dfgz/',
+        'https://www.ndrc.gov.cn/fggz/hjyzy/jnhnx/',
+        'https://www.ndrc.gov.cn/fggz/jjyxtj/',
+        'https://www.ndrc.gov.cn/fggz/hjyzy/tdftzh/',
+        'https://www.ndrc.gov.cn/fggz/hjyzy/stwmjs/',
+        'https://www.ndrc.gov.cn/fggz/fzzlgh/gjjzxgh/',
+        'https://www.ndrc.gov.cn/fgsj/tjsj/lslt/shougoushuju/',
+        'https://www.ndrc.gov.cn/xwdt/ztzl/ztbhggzyjy/gzdt/',
+        'https://www.ndrc.gov.cn/xwdt/ztzl/tddgmsbgxhxfpyjhx/gzdt/',
+        'https://www.ndrc.gov.cn/xwdt/ztzl/tddgmsbgxhxfpyjhx/dfjy/',
+        'https://www.ndrc.gov.cn/xwdt/ztzl/qgncggfwdxal/',
+        'https://zfxxgk.ndrc.gov.cn/web/dirlist.jsp',
+        'https://www.ndrc.gov.cn/fggz/hjyzy/zyzhlyhxhjj/',
+        'https://www.ndrc.gov.cn/fgsj/zjgcxsjgzs/',
+        'https://www.ndrc.gov.cn/fgsj/dfjgzs/lqscjgzs/',
+    ]
     start_urls = ['https://www.ndrc.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +292,14 @@ class XPathNdrcGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +323,24 @@ class XPathNdrcGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

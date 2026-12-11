@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{8}/[a-f0-9]{32}/c\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,44 @@ class XPathCidcaGovCnSpider(scrapy.Spider):
     source_site = 'http://www.cidca.gov.cn/'
     allowed_domains = ['cidca.gov.cn']
     entry_url = 'http://www.cidca.gov.cn/'
-    section_urls = ['http://www.cidca.gov.cn/']
+    section_urls = [
+        'http://www.cidca.gov.cn/ldrhd.htm',
+        'http://www.cidca.gov.cn/sldhd.htm',
+        'http://www.cidca.gov.cn/ywgz.htm',
+        'http://www.cidca.gov.cn/hzdt2.htm',
+        'http://www.cidca.gov.cn/rdzt2.htm',
+        'http://www.cidca.gov.cn/xxfb.htm',
+        'http://www.cidca.gov.cn/xzxk.htm',
+        'http://www.cidca.gov.cn/fgzd.htm',
+        'http://www.cidca.gov.cn/zlk.htm',
+        'http://www.cidca.gov.cn/yjsgk.htm',
+        'http://www.cidca.gov.cn/',
+        'http://www.cidca.gov.cn/qqfzcy.htm',
+        'http://www.cidca.gov.cn/nnhzyzjj.htm',
+        'http://www.cidca.gov.cn/nnhzyfzxy.htm',
+        'http://www.cidca.gov.cn/gjfzhzdzgsj.htm',
+        'http://www.cidca.gov.cn/jgdj.htm',
+        'http://www.cidca.gov.cn/xglj.htm',
+        'http://www.cidca.gov.cn/jjrdzyyz.htm',
+        'http://www.cidca.gov.cn/xxgcxjpxsdzgtsshzysxztjy.htm',
+        'http://www.cidca.gov.cn/yq.htm',
+        'http://www.cidca.gov.cn/yl.htm',
+        'http://www.cidca.gov.cn/fp.htm',
+        'http://www.cidca.gov.cn/kj.htm',
+        'http://www.cidca.gov.cn/ls.htm',
+        'http://www.cidca.gov.cn/jy.htm',
+        'http://www.cidca.gov.cn/ty.htm',
+        'http://www.cidca.gov.cn/dj/zyls.htm',
+        'http://www.cidca.gov.cn/dj/zywj.htm',
+        'http://www.cidca.gov.cn/dj/djbn.htm',
+        'http://www.cidca.gov.cn/dj/dsxxjy.htm',
+        'http://www.cidca.gov.cn/dj/plywz.htm',
+        'http://www.cidca.gov.cn/dj/dzbs.htm',
+        'http://www.cidca.gov.cn/jxrlmygttln/llyj.htm',
+        'http://www.cidca.gov.cn/jxrlmygttln/xdjc.htm',
+        'http://www.cidca.gov.cn/jxrlmygttln/zyls.htm',
+        'http://www.cidca.gov.cn/jxrlmygttln/gjfx.htm',
+    ]
     start_urls = ['http://www.cidca.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +285,14 @@ class XPathCidcaGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +316,24 @@ class XPathCidcaGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

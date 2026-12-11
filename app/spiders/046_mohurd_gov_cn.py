@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/art/\d{4}/art_[a-f0-9]+\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,45 @@ class XPathMohurdGovCnSpider(scrapy.Spider):
     source_site = 'https://www.mohurd.gov.cn/'
     allowed_domains = ['mohurd.gov.cn']
     entry_url = 'https://www.mohurd.gov.cn/'
-    section_urls = ['https://www.mohurd.gov.cn/']
+    section_urls = [
+        'https://www.mohurd.gov.cn/xinwen/jsyw/index.html',
+        'https://www.mohurd.gov.cn/zhengcefabu/index.html',
+        'https://www.mohurd.gov.cn/xinwen/gzdt/index.html',
+        'https://www.mohurd.gov.cn/xinwen/dfxx/index.html',
+        'https://www.mohurd.gov.cn/ztbd/xxgcddesjwzqhjs/index.html',
+        'https://www.mohurd.gov.cn/ztbd/slhjxzqzjg/index.html',
+        'https://www.mohurd.gov.cn/ztbd/zysthjbhdc/index.html',
+        'https://www.mohurd.gov.cn/ztbd/zglsxcsycgjbg/index.html',
+        'https://www.mohurd.gov.cn/ztbd/yjzh/index.html',
+        'https://www.mohurd.gov.cn/ztbd/worldcitiesday/index.html',
+        'https://www.mohurd.gov.cn/ztbd/zjjzxds/index.html',
+        'https://www.mohurd.gov.cn/ztbd/gcsjdjt/index.html',
+        'https://www.mohurd.gov.cn/gongkai/fdzdgknr/gkml/index.html',
+        'https://www.mohurd.gov.cn/gongkai/fdzdgknr/zgzygwywj/index.html',
+        'https://www.mohurd.gov.cn/gongkai/zhengce/gzk/index.html',
+        'https://www.mohurd.gov.cn/gongkai/zc/xzgfxwjk/index.html',
+        'https://www.mohurd.gov.cn/gongkai/fdzdgknr/zqyj/index.html',
+        'https://www.mohurd.gov.cn/gongkai/fdzdgknr/bzgg/index.html',
+        'https://www.mohurd.gov.cn/gk/fdzdgknr/xzxk/index.html',
+        'https://www.mohurd.gov.cn/gk/fdzdgknr/xzcf/index.html',
+        'https://www.mohurd.gov.cn/hudong/xfzn/index.html',
+        'https://www.mohurd.gov.cn/hd/shcezxdzjb/index.html',
+        'https://www.mohurd.gov.cn/hudong/zzspzxzljb/index.html',
+        'https://www.mohurd.gov.cn/',
+        'https://www.mohurd.gov.cn/gongkai/zc/wjk/index.html',
+        'https://www.mohurd.gov.cn/gongkai/zc/wgk/index.html',
+        'https://www.mohurd.gov.cn/gongkai/fdzdgknr/zcjd/index.html',
+        'https://www.mohurd.gov.cn/gongkai/fdzdgknr/sjfb/index.html',
+        'https://www.mohurd.gov.cn/gongkai/fdzdgknr/czxx/index.html',
+        'https://www.mohurd.gov.cn/gk/fdzdgknr/jyta/index.html',
+        'https://www.mohurd.gov.cn/gongkai/fdzdgknr/gkzhudongguihuaxinxi/index.html',
+        'https://www.mohurd.gov.cn/gongkai/fdzdgknr/gkzhudongrenshiguanli/index.html',
+        'https://www.mohurd.gov.cn/gongkai/fdzdgknr/zfhcxjsbwj/gkzhudongfalvfagui/gkzhudongfalv/index.html',
+        'https://www.mohurd.gov.cn/gongkai/fdzdgknr/zfhcxjsbwj/gkzhudongfalvfagui/gkzhudongfagui/index.html',
+        'https://www.mohurd.gov.cn/zt/gxbcyjs/index.html',
+        'https://www.mohurd.gov.cn/gongkai/gknb/index.html',
+        'https://www.mohurd.gov.cn/gongkai/fdzdgknr/sjfb/sjfbgzdt/index.html',
+    ]
     start_urls = ['https://www.mohurd.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +286,14 @@ class XPathMohurdGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +317,24 @@ class XPathMohurdGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

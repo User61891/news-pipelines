@@ -137,7 +137,65 @@ class XPathMemGovCnSpider(scrapy.Spider):
     source_site = 'https://www.mem.gov.cn/'
     allowed_domains = ['mem.gov.cn']
     entry_url = 'https://www.mem.gov.cn/'
-    section_urls = ['https://www.mem.gov.cn/xw/yjyw/']
+    section_urls = [
+        'https://www.mem.gov.cn/xw/',
+        'https://www.mem.gov.cn/xw/szzl/',
+        'https://www.mem.gov.cn/xw/yjyw/',
+        'https://www.mem.gov.cn/xw/yjglbgzdt/',
+        'https://www.mem.gov.cn/xw/gdyj/',
+        'https://www.mem.gov.cn/xw/jyll/',
+        'https://www.mem.gov.cn/xw/zhsgxx/',
+        'https://www.mem.gov.cn/xw/xwfbh/',
+        'https://www.mem.gov.cn/xw/mtxx/',
+        'https://www.mem.gov.cn/gk/',
+        'https://www.mem.gov.cn/gk/zfxxgkpt/',
+        'https://www.mem.gov.cn/gk/tzgg/',
+        'https://www.mem.gov.cn/gk/zcjd/',
+        'https://www.mem.gov.cn/gk/sgcc/',
+        'https://www.mem.gov.cn/gk/rsxx/',
+        'https://www.mem.gov.cn/gk/cwxx/',
+        'https://www.mem.gov.cn/gk/ghjh/',
+        'https://www.mem.gov.cn/gk/tjsj/',
+        'https://www.mem.gov.cn/gk/jytabljggk/',
+        'https://www.mem.gov.cn/gk/gwgg/',
+        'https://www.mem.gov.cn/fw/jsxx/',
+        'https://www.mem.gov.cn/fw/flfgbz/',
+        'https://www.mem.gov.cn/fw/yjya/',
+        'https://www.mem.gov.cn/fw/yajzjxzxk/',
+        'https://www.mem.gov.cn/fw/xzzfgs/',
+        'https://www.mem.gov.cn/fw/dzzz/',
+        'https://www.mem.gov.cn/hd/',
+        'https://www.mem.gov.cn/hd/zxft/',
+        'https://www.mem.gov.cn/hd/zqyj/',
+        'https://www.mem.gov.cn/hd/hygq/',
+        'https://www.mem.gov.cn/hd/gzly/',
+        'https://www.mem.gov.cn/hd/tsjb/',
+        'https://www.mem.gov.cn/dj/',
+        'https://www.mem.gov.cn/dj/djyw/',
+        'https://www.mem.gov.cn/dj/jcdt_1/',
+        'https://www.mem.gov.cn/xw/bndt/',
+        'https://www.mem.gov.cn/gk/sgcc/sggpdbqk/',
+        'https://www.mem.gov.cn/gk/sgcc/tbzdsgdcbg/',
+        'https://www.mem.gov.cn/gk/tzgg/yjglbgg/',
+        'https://www.mem.gov.cn/fw/flfgbz/fg/',
+        'https://www.mem.gov.cn/fw/flfgbz/gfxwj/',
+        'https://www.mem.gov.cn/fw/flfgbz/bz/bzgg/',
+        'https://www.mem.gov.cn/fw/flfgbz/bz/bzwb/',
+        'https://www.mem.gov.cn/dj/dflz/',
+        'https://www.mem.gov.cn/dj/xsdt/',
+        'https://www.mem.gov.cn/dj/gwgg/',
+        'https://www.mem.gov.cn/dj/gzzd/',
+        'https://www.mem.gov.cn/shjyfw/tzgg_3324/',
+        'https://www.mem.gov.cn/shjyfw/dwfc/',
+        'https://www.mem.gov.cn/kp/shaq/',
+        'https://www.mem.gov.cn/kp/zrzh/',
+        'https://www.mem.gov.cn/kp/sgzn/',
+        'https://www.mem.gov.cn/fw/yajzjxzxk/zjxzxksxbljg/',
+        'https://www.mem.gov.cn/fw/jsxx/lssdwhpsg/',
+        'https://www.mem.gov.cn/dj/djjl/',
+        'https://www.mem.gov.cn/dj/qttz/',
+        'https://www.mem.gov.cn/dj/xxyd/',
+    ]
     start_urls = ['https://www.mem.gov.cn/xw/yjyw/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +306,14 @@ class XPathMemGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +337,24 @@ class XPathMemGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

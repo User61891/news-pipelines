@@ -183,7 +183,7 @@ def _normalize_date(value):
 class XPathUsEndressComSpider(scrapy.Spider):
     name = '008_us_endress_com'
     site_id = 'us.endress.com'
-    site_name = 'Endress+Hauser'
+    site_name = '恩德斯豪斯'
     site_type = 'tech'
     language = 'en'
     source_title = 'Endress+Hauser'

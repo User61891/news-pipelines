@@ -137,7 +137,59 @@ class XPathNeaGovCnSpider(scrapy.Spider):
     source_site = 'http://www.nea.gov.cn/'
     allowed_domains = ['nea.gov.cn']
     entry_url = 'http://www.nea.gov.cn/'
-    section_urls = ['https://www.nea.gov.cn/xwzx/index.htm']
+    section_urls = [
+        'https://www.nea.gov.cn/politics/index.htm',
+        'https://www.nea.gov.cn/xwfb/index.htm',
+        'https://www.nea.gov.cn/policy/zxwj.htm',
+        'https://www.nea.gov.cn/policy/tz.htm',
+        'https://www.nea.gov.cn/policy/gg.htm',
+        'https://www.nea.gov.cn/policy/xmsp.htm',
+        'https://www.nea.gov.cn/policy/jd.htm',
+        'https://www.nea.gov.cn/policy/qt.htm',
+        'https://www.nea.gov.cn/ldhd/whz/index.htm',
+        'https://www.nea.gov.cn/ldhd/hy/index.htm',
+        'https://www.nea.gov.cn/ldhd/wjs/index.htm',
+        'https://www.nea.gov.cn/ldhd/shk/index.htm',
+        'https://www.nea.gov.cn/ldhd/wjb/index.htm',
+        'https://www.nea.gov.cn/news/jwzdt.htm',
+        'https://www.nea.gov.cn/news/pcjg.htm',
+        'https://www.nea.gov.cn/xwzx/nyyw.htm',
+        'https://www.nea.gov.cn/fywtjd/dljg.html',
+        'https://www.nea.gov.cn/zfxxgk/gkzn.htm',
+        'https://www.nea.gov.cn/nyflfg/index.htm',
+        'https://www.nea.gov.cn/hudong/gongshi/index.htm',
+        'https://www.nea.gov.cn/hudong/liuyan.htm',
+        'https://www.nea.gov.cn/hudong/mailbox/director/index.htm',
+        'http://www.nea.gov.cn/sjzz/zhs/index.htm',
+        'http://www.nea.gov.cn/sjzz/fgs/index.htm',
+        'http://www.nea.gov.cn/sjzz/ghs/index.htm',
+        'http://www.nea.gov.cn/sjzz/kjs/index.htm',
+        'http://www.nea.gov.cn/sjzz/dls/index.htm',
+        'http://www.nea.gov.cn/sjzz/hds/index.htm',
+        'http://www.nea.gov.cn/sjzz/mts/index.htm',
+        'http://www.nea.gov.cn/sjzz/yqs/index.htm',
+        'http://www.nea.gov.cn/sjzz/xny/index.htm',
+        'http://www.nea.gov.cn/sjzz/jgs/index.htm',
+        'http://www.nea.gov.cn/sjzz/aqs/index.htm',
+        'https://www.nea.gov.cn/politics/2015v/gwycwh.htm',
+        'https://www.nea.gov.cn/politics/2015v/wj.htm',
+        'https://www.nea.gov.cn/politics/2015v/ldhd.htm',
+        'https://www.nea.gov.cn/politics/2015v/zc.htm',
+        'https://www.nea.gov.cn/ldhd/index.htm',
+        'https://www.nea.gov.cn/webroot2014/zfxxgkml/jcgh.htm',
+        'https://www.nea.gov.cn/webroot2014/zfxxgkml/gfxwj.htm',
+        'https://www.nea.gov.cn/webroot2014/zfxxgkml/nyjg.htm',
+        'https://www.nea.gov.cn/webroot2014/zfxxgkml/xmsp.htm',
+        'https://www.nea.gov.cn/webroot2014/zfxxgkml/hybz.htm',
+        'https://www.nea.gov.cn/webroot2014/zfxxgkml/yjsgk.htm',
+        'https://www.nea.gov.cn/webroot2014/zfxxgkml/qgrdjy.htm',
+        'https://www.nea.gov.cn/webroot2014/zfxxgkml/qgzxta.htm',
+        'https://www.nea.gov.cn/webroot2014/zfxxgkml/bszn.htm',
+        'https://www.nea.gov.cn/sjzz/gjs/index.htm',
+        'https://www.nea.gov.cn/sjzz/jgdw/index.htm',
+        'https://www.nea.gov.cn/sjzz/zzglzx/index.htm',
+        'https://www.nea.gov.cn/webroot2014/zfxxgkml/qt.htm',
+    ]
     start_urls = ['https://www.nea.gov.cn/xwzx/index.htm']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +300,14 @@ class XPathNeaGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +331,24 @@ class XPathNeaGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

@@ -137,7 +137,56 @@ class XPathMoeGovCnSpider(scrapy.Spider):
     source_site = 'http://www.moe.gov.cn/'
     allowed_domains = ['moe.gov.cn']
     entry_url = 'http://www.moe.gov.cn/'
-    section_urls = ['http://www.moe.gov.cn/jyb_xwfb/gzdt_gzdt/']
+    section_urls = [
+        'http://www.moe.gov.cn/jyb_zzjg/moe_349/',
+        'http://www.moe.gov.cn/jyb_sy/China_Language/',
+        'http://www.moe.gov.cn/jyb_zzjg/moe_347/',
+        'http://www.moe.gov.cn/s78/A25/',
+        'http://www.moe.gov.cn/jyb_xwfb/',
+        'http://www.moe.gov.cn/jyb_xwfb/gzdt_gzdt/',
+        'http://www.moe.gov.cn/jyb_xwfb/xw_fbh/',
+        'http://www.moe.gov.cn/jyb_xwfb/s271/',
+        'http://www.moe.gov.cn/jyb_xwfb/xw_zt/',
+        'http://www.moe.gov.cn/jyb_xwfb/s5147/',
+        'http://www.moe.gov.cn/jyb_xwfb/s5148/',
+        'http://www.moe.gov.cn/jyb_xwfb/s5984/',
+        'http://www.moe.gov.cn/jyb_xwfb/s7600/',
+        'http://www.moe.gov.cn/jyb_xwfb/s6192/s222/',
+        'http://www.moe.gov.cn/jyb_xwfb/xw_ggqy/',
+        'http://www.moe.gov.cn/jyb_xxgk/',
+        'http://www.moe.gov.cn/jyb_xxgk/xxgk/zhinan/',
+        'http://www.moe.gov.cn/jyb_hygq/',
+        'http://www.moe.gov.cn/jyb_hygq/s248/',
+        'http://www.moe.gov.cn/jyb_sjzl/',
+        'http://www.moe.gov.cn/jyb_sjzl/s6008/',
+        'http://www.moe.gov.cn/jyb_xxgk/gk_gbgg/moe_0/',
+        'http://www.moe.gov.cn/jyb_sjzl/s3165/',
+        'http://www.moe.gov.cn/jyb_sjzl/moe_560/',
+        'http://www.moe.gov.cn/jyb_sjzl/sjzl_fztjgb/',
+        'http://www.moe.gov.cn/jyb_sjzl/sjzl_jfzxgg/',
+        'http://www.moe.gov.cn/jyb_sy/shizheng/',
+        'http://www.moe.gov.cn/jyb_sy/sy_jyyw/',
+        'http://www.moe.gov.cn/jyb_xxgk/s5743/',
+        'http://www.moe.gov.cn/jyb_sy/sy_rdjj/',
+        'http://www.moe.gov.cn/s78/A01/',
+        'http://www.moe.gov.cn/s78/A02/',
+        'http://www.moe.gov.cn/s78/A03/',
+        'http://www.moe.gov.cn/s78/A27/',
+        'http://www.moe.gov.cn/s78/A04/',
+        'http://www.moe.gov.cn/s78/A05/',
+        'http://www.moe.gov.cn/jyb_zzjg/huodong/',
+        'http://www.moe.gov.cn/jyb_xxgk/moe_1777/moe_1778/',
+        'http://www.moe.gov.cn/jyb_xxgk/s5743/s5744/',
+        'http://www.moe.gov.cn/jyb_sjzl/sjzl_zcfg/zcfg_jyfl/',
+        'http://www.moe.gov.cn/jyb_sjzl/sjzl_zcfg/zcfg_jyxzfg/',
+        'http://www.moe.gov.cn/jyb_sjzl/sjzl_zcfg/zcfg_jybmgz/',
+        'http://www.moe.gov.cn/jyb_sjzl/sjzl_zcfg/zcfg_gdxxzch/',
+        'http://www.moe.gov.cn/jyb_xxgk/xxgk/neirong/caizheng/',
+        'http://www.moe.gov.cn/jyb_xxgk/xxgk/neirong/renshi/jiangli/',
+        'http://www.moe.gov.cn/jyb_xxgk/xxgk/neirong/guihua/jyfzgh_fzghbz/',
+        'http://www.moe.gov.cn/jyb_xxgk/xxgk/neirong/tongji/jytj_lxsj/',
+        'http://www.moe.gov.cn/was5/web/search?channelid=239993',
+    ]
     start_urls = ['http://www.moe.gov.cn/jyb_xwfb/gzdt_gzdt/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +297,14 @@ class XPathMoeGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +328,24 @@ class XPathMoeGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

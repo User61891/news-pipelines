@@ -28,9 +28,9 @@ _URL_DATE = re.compile(r"20\d{2}[-_/]?\d{0,2}[-_/]?\d{0,2}")
 LIST_ITEM_XPATH = "//li[.//a[contains(@href, 'News/')]]"
 LIST_TITLE_XPATH = ".//a/text()"
 LIST_LINK_XPATH = ".//a/@href"
-DETAIL_TITLE_XPATH = ('//h1[@class="content-title"]//text()', '//h1//text()')
+DETAIL_TITLE_XPATH = ('//h1[@class="content-title"]//text()',)
 DETAIL_CONTENT_XPATH = ("//div[contains(@class,'zhengwen_content')]",)
-DETAIL_DATE_XPATH = ()
+DETAIL_DATE_XPATH = ("//div[contains(@class,'content-date')]//text()",)
 DETAIL_PATTERNS = (r"/News/[a-z]+/\d{4}/\d{4}/\d+\.html",)
 
 DEFAULT_CONTENT_XPATH = (
@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathCompressorCnSpider(scrapy.Spider):
     name = '001_compressor_cn'
     site_id = 'compressor.cn'
-    site_name = 'compressor.cn'
+    site_name = '压缩机网'
     site_type = 'compressor'
     language = 'zh-CN'
     source_title = 'compressor.cn'
@@ -137,7 +137,47 @@ class XPathCompressorCnSpider(scrapy.Spider):
     source_site = 'http://www.compressor.cn/'
     allowed_domains = ['compressor.cn']
     entry_url = 'http://www.compressor.cn/'
-    section_urls = ['http://www.compressor.cn/']
+    section_urls = [
+        'http://www.compressor.cn/yp/comps.html',
+        'http://www.compressor.cn/search',
+        'http://www.compressor.cn/Bidding/Bid/',
+        'http://www.compressor.cn/Tech',
+        'http://www.compressor.cn/ask',
+        'http://www.compressor.cn/hybz',
+        'http://www.compressor.cn/spzx',
+        'http://www.compressor.cn/hcljpj',
+        'http://www.compressor.cn/djzh',
+        'http://www.compressor.cn/HTML/School/',
+        'http://www.compressor.cn/HTML/Ebook/',
+        'http://www.compressor.cn/News',
+        'http://www.compressor.cn/News/hykx/',
+        'http://www.compressor.cn/News/scdt/',
+        'http://www.compressor.cn/News/qyzc/',
+        'http://www.compressor.cn/News/gyjj/',
+        'http://www.compressor.cn/News/hwcz/',
+        'http://www.compressor.cn/News/xwrw/',
+        'http://www.compressor.cn/Tech/hyzs/',
+        'http://www.compressor.cn/Tech/kpyd/',
+        'http://www.compressor.cn/Tech/xsqy/',
+        'http://www.compressor.cn/Tech/gcsl/',
+        'http://www.compressor.cn/Service/',
+        'http://www.compressor.cn/Service/wxjs/',
+        'http://www.compressor.cn/Service/yxby/',
+        'http://www.compressor.cn/Service/dxsl/',
+        'http://www.compressor.cn/Service/zjmz/',
+        'http://www.compressor.cn/Bidding/zbgg/',
+        'http://www.compressor.cn/Bidding/bggg/',
+        'http://www.compressor.cn/Bidding/njxm/',
+        'http://www.compressor.cn/djzh/djbznx/',
+        'http://www.compressor.cn/djzh/djwxby/',
+        'http://www.compressor.cn/hcljpj/hclsb/',
+        'http://www.compressor.cn/hcljpj/ysjpj/',
+        'http://www.compressor.cn/magazinearticle/',
+        'http://www.compressor.cn/hybz/zcwj/',
+        'http://www.compressor.cn/HTML/School/dxys/',
+        'http://www.compressor.cn/HTML/School/kycg/',
+        'http://www.compressor.cn/',
+    ]
     start_urls = ['http://www.compressor.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +288,15 @@ class XPathCompressorCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 把标题/日期/评论噪声卷进来
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
+        # 兜底：DEFAULT_CONTENT_XPATH（取文本最长的节点）
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +320,8 @@ class XPathCompressorCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/News/xxx/2026/1107/123.html -> 2026-11-07（页面只有「11月07日」无年份）
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            return f"{m.group(1)}-{m.group(2)}-{m.group(3)} 00:00:00"
         return ""

@@ -137,7 +137,37 @@ class XPathNppaGovCnSpider(scrapy.Spider):
     source_site = 'https://www.nppa.gov.cn/'
     allowed_domains = ['nppa.gov.cn']
     entry_url = 'https://www.nppa.gov.cn/'
-    section_urls = ['https://www.nppa.gov.cn/']
+    section_urls = [
+        'https://www.nppa.gov.cn/xxfb/',
+        'https://www.nppa.gov.cn/xxfb/tt/',
+        'https://www.nppa.gov.cn/xxfb/ywxx/',
+        'https://www.nppa.gov.cn/xxfb/tpxw/',
+        'https://www.nppa.gov.cn/xxfb/spxw/',
+        'https://www.nppa.gov.cn/xxfb/tzgs/',
+        'https://www.nppa.gov.cn/xxfb/ywdt/',
+        'https://www.nppa.gov.cn/xxfb/dfgz/',
+        'https://www.nppa.gov.cn/bsfw/jggs/',
+        'https://www.nppa.gov.cn/bsfw/xksx/',
+        'https://www.nppa.gov.cn/bsfw/cyjghcpcx/',
+        'https://www.nppa.gov.cn/bsfw/ywpt/',
+        'https://www.nppa.gov.cn/xxgk/',
+        'https://www.nppa.gov.cn/xxgk/fdzdgknr/',
+        'https://www.nppa.gov.cn/xxgk/zcjd/',
+        'https://www.nppa.gov.cn/bsfw/xksx/cbfxl/',
+        'https://www.nppa.gov.cn/bsfw/xksx/zzql/',
+        'https://www.nppa.gov.cn/bsfw/xksx/dwjlhzl/',
+        'https://www.nppa.gov.cn/bsfw/xksx/xzxksxqd/',
+        'https://www.nppa.gov.cn/xxgk/fdzdgknr/zcfg_210/',
+        'https://www.nppa.gov.cn/xxgk/fdzdgknr/tjxx/',
+        'https://www.nppa.gov.cn/',
+        'https://www.nppa.gov.cn/xxgk/fdzdgknr/zcfg_210/fg_212/',
+        'https://www.nppa.gov.cn/xxgk/fdzdgknr/zcfg_210/bmgz_213/',
+        'https://www.nppa.gov.cn/xxgk/fdzdgknr/zcfg_210/gjgy_214/',
+        'https://www.nppa.gov.cn/xxgk/fdzdgknr/zcfg_210/gfxwj_215/',
+        'https://www.nppa.gov.cn/xxgk/fdzdgknr/xzcf/',
+        'https://www.nppa.gov.cn/xxgk/zfxxgknb/',
+        'https://www.nppa.gov.cn/xxfb/ztzl/djxwqzhjxwzxxd/',
+    ]
     start_urls = ['https://www.nppa.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +278,14 @@ class XPathNppaGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +309,24 @@ class XPathNppaGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

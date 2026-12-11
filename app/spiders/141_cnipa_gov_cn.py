@@ -128,7 +128,7 @@ def _normalize_date(value):
 class XPathCnipaGovCnSpider(scrapy.Spider):
     name = '141_cnipa_gov_cn'
     site_id = 'cnipa.gov.cn'
-    site_name = 'cnipa.gov.cn'
+    site_name = '国家知识产权局'
     site_type = 'ip'
     language = 'zh-CN'
     source_title = 'cnipa.gov.cn'
@@ -137,7 +137,50 @@ class XPathCnipaGovCnSpider(scrapy.Spider):
     source_site = 'http://www.cnipa.gov.cn/'
     allowed_domains = ['cnipa.gov.cn']
     entry_url = 'http://www.cnipa.gov.cn/'
-    section_urls = ['https://www.cnipa.gov.cn/']
+    section_urls = [
+        'https://www.cnipa.gov.cn/col/col3692/index.html',
+        'http://www.cnipa.gov.cn/col/col52/index.html',
+        'http://www.cnipa.gov.cn/col/col53/index.html',
+        'http://www.cnipa.gov.cn/col/col55/index.html',
+        'http://www.cnipa.gov.cn/col/col62/index.html',
+        'http://www.cnipa.gov.cn/col/col74/index.html',
+        'http://www.cnipa.gov.cn/col/col75/index.html',
+        'http://www.cnipa.gov.cn/col/col66/index.html',
+        'http://www.cnipa.gov.cn/col/col164/index.html',
+        'http://www.cnipa.gov.cn/col/col2632/index.html',
+        'https://www.cnipa.gov.cn/col/col2419/index.html',
+        'http://www.cnipa.gov.cn/col/col1388/index.html',
+        'http://www.cnipa.gov.cn/col/col32/index.html',
+        'https://www.cnipa.gov.cn/col/col2430/index.html',
+        'https://www.cnipa.gov.cn/col/col46/index.html',
+        'https://www.cnipa.gov.cn/col/col45/index.html',
+        'https://www.cnipa.gov.cn/',
+        'https://www.cnipa.gov.cn/col/col2486/index.html',
+        'https://www.cnipa.gov.cn/col/col57/index.html',
+        'https://www.cnipa.gov.cn/col/col67/index.html',
+        'https://www.cnipa.gov.cn/col/col65/index.html',
+        'https://www.cnipa.gov.cn/col/col97/index.html',
+        'https://www.cnipa.gov.cn/col/col98/index.html',
+        'https://www.cnipa.gov.cn/col/col99/index.html',
+        'https://www.cnipa.gov.cn/col/col95/index.html',
+        'https://www.cnipa.gov.cn/col/col96/index.html',
+        'https://www.cnipa.gov.cn/col/col3323/index.html',
+        'https://www.cnipa.gov.cn/col/col104/index.html',
+        'https://www.cnipa.gov.cn/col/col106/index.html',
+        'https://www.cnipa.gov.cn/col/col89/index.html',
+        'https://www.cnipa.gov.cn/col/col88/index.html',
+        'https://www.cnipa.gov.cn/col/col90/index.html',
+        'https://www.cnipa.gov.cn/col/col78/index.html',
+        'https://www.cnipa.gov.cn/col/col707/index.html',
+        'https://www.cnipa.gov.cn/col/col2089/index.html',
+        'https://www.cnipa.gov.cn/col/col2741/index.html',
+        'https://www.cnipa.gov.cn/col/col1408/index.html',
+        'https://www.cnipa.gov.cn/col/col2633/index.html',
+        'https://www.cnipa.gov.cn/col/col1412/index.html',
+        'https://www.cnipa.gov.cn/col/col1413/index.html',
+        'https://www.cnipa.gov.cn/col/col1414/index.html',
+        'https://www.cnipa.gov.cn/col/col1415/index.html',
+    ]
     start_urls = ['https://www.cnipa.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +291,14 @@ class XPathCnipaGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +322,24 @@ class XPathCnipaGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.shtml",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,29 @@ class XPathGzwHubeiGovCnSpider(scrapy.Spider):
     source_site = 'http://gzw.hubei.gov.cn/'
     allowed_domains = ['hubei.gov.cn']
     entry_url = 'http://gzw.hubei.gov.cn/'
-    section_urls = ['http://gzw.hubei.gov.cn/']
+    section_urls = [
+        'http://gzw.hubei.gov.cn/',
+        'https://gzw.hubei.gov.cn/gzyw/',
+        'https://gzw.hubei.gov.cn/ttgz/',
+        'https://gzw.hubei.gov.cn/fbjd/gzdt/',
+        'https://gzw.hubei.gov.cn/zfxxgk/zc/qtzdgkwj/',
+        'https://gzw.hubei.gov.cn/gzyw/qtxx/',
+        'https://gzw.hubei.gov.cn/zfxxgk/zc/zcjd/',
+        'https://gzw.hubei.gov.cn/zfxxgk/fdzdgknr/ghxx/',
+        'https://gzw.hubei.gov.cn/zfxxgk/fdzdgknr/tjxx/',
+        'https://gzw.hubei.gov.cn/zfxxgk/fdzdgknr/zfcg/jzcg/',
+        'https://gzw.hubei.gov.cn/zfxxgk/fdzdgknr/qtzdgknr/hygq/',
+        'https://gzw.hubei.gov.cn/zfxxgk/fdzdgknr/qtzdgknr/zfhy/',
+        'https://gzw.hubei.gov.cn/zfxxgk/fdzdgknr/qtzdgknr/jytabl/',
+        'https://gzw.hubei.gov.cn/zfxxgk/fdzdgknr/qtzdgknr/zwdc/',
+        'https://gzw.hubei.gov.cn/zfxxgk/fdzdgknr/qtzdgknr/khyxc/',
+        'https://gzw.hubei.gov.cn/zfxxgk/fdzdgknr/qtzdgknr/',
+        'https://gzw.hubei.gov.cn/zfxxgk/fdzdgknr/gysyjs_GK2020/fp_GK2020/',
+        'https://gzw.hubei.gov.cn/tjzt/zwzsk/',
+        'https://gzw.hubei.gov.cn/zfxxgk/zfxxgkgzndbg/',
+        'https://gzw.hubei.gov.cn/zfxxgk/zfwzjgndbb/',
+        'https://gzw.hubei.gov.cn/zfxxgk/fdzdgknr/qzqd/',
+    ]
     start_urls = ['http://gzw.hubei.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -250,11 +272,14 @@ class XPathGzwHubeiGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -278,4 +303,24 @@ class XPathGzwHubeiGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

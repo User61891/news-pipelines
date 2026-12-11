@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,54 @@ class XPathGzwYnGovCnSpider(scrapy.Spider):
     source_site = 'https://gzw.yn.gov.cn/'
     allowed_domains = ['yn.gov.cn']
     entry_url = 'https://gzw.yn.gov.cn/'
-    section_urls = ['https://gzw.yn.gov.cn/']
+    section_urls = [
+        'https://gzw.yn.gov.cn/xwzx/',
+        'https://gzw.yn.gov.cn/xwzx/xwtt/',
+        'https://gzw.yn.gov.cn/xwzx/gzyw/',
+        'https://gzw.yn.gov.cn/xwzx/gzxx/',
+        'https://gzw.yn.gov.cn/xwzx/ssqy/',
+        'https://gzw.yn.gov.cn/xwzx/zsgz/',
+        'https://gzw.yn.gov.cn/xwzx/xwfb/',
+        'https://gzw.yn.gov.cn/xwzx/tpxw/',
+        'https://gzw.yn.gov.cn/zfxxgk/',
+        'https://gzw.yn.gov.cn/zfxxgk/zc/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/',
+        'https://gzw.yn.gov.cn/gzjg/',
+        'https://gzw.yn.gov.cn/gzjg/fzjs/',
+        'https://gzw.yn.gov.cn/gzjg/ghfz/',
+        'https://gzw.yn.gov.cn/gzjg/cqgl/',
+        'https://gzw.yn.gov.cn/gzjg/zbyy/',
+        'https://gzw.yn.gov.cn/gzjg/tjpjycwjd/',
+        'https://gzw.yn.gov.cn/gzjg/khfp/',
+        'https://gzw.yn.gov.cn/gzjg/qyldgl/',
+        'https://gzw.yn.gov.cn/gzjg/djgz/',
+        'https://gzw.yn.gov.cn/gzjg/jjjc/',
+        'https://gzw.yn.gov.cn/gzjg/jgjs/',
+        'https://gzw.yn.gov.cn/wsfw/sjxz/',
+        'https://gzw.yn.gov.cn/wsfw/sgzwjgqycqxxcx/',
+        'https://gzw.yn.gov.cn/zfxxgk/zc/zcwj/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/zcjd/',
+        'https://gzw.yn.gov.cn/hdjl/',
+        'https://gzw.yn.gov.cn/',
+        'https://gzw.yn.gov.cn/zfxxgk/zc/qtlxwj/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/jcxx/gsgg/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/jcxx/hyxx/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/jyta/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/yjgl/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/ggzypzlyxxgk/gycqjy/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/gysyjslyxxgk/xczx1/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/zdlygyqyxxgk/qyjjyjkk1/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/zhsw/czyjs/',
+        'https://gzw.yn.gov.cn/zfxxgk/zfxxgknb/',
+        'https://gzw.yn.gov.cn/ztzl/clgqppzxgzdd/',
+        'https://gzw.yn.gov.cn/ztzl/gqggsnxd/',
+        'https://gzw.yn.gov.cn/ztzl/gyqyxxgk/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/ghjh/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/zdlygyqyxxgk/qyjjyxqk1/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/zhsw/gwyly/',
+        'https://gzw.yn.gov.cn/zfxxgk/fdzdgknr/zdlygyqyxxgk/czyzbyy1/',
+        'https://gzw.yn.gov.cn/zfxxgk/zfwzndgzbb/',
+    ]
     start_urls = ['https://gzw.yn.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +295,14 @@ class XPathGzwYnGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +326,24 @@ class XPathGzwYnGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

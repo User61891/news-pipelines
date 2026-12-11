@@ -137,7 +137,41 @@ class XPathGzwGxzfGovCnSpider(scrapy.Spider):
     source_site = 'http://gzw.gxzf.gov.cn/'
     allowed_domains = ['gxzf.gov.cn']
     entry_url = 'http://gzw.gxzf.gov.cn/'
-    section_urls = ['http://gzw.gxzf.gov.cn/xwzx/gzdt/', 'http://gzw.gxzf.gov.cn/xwzx/gzgg/']
+    section_urls = [
+        'http://gzw.gxzf.gov.cn/xwzx/gzdt/',
+        'http://gzw.gxzf.gov.cn/xwzx/gzgg/',
+        'http://gzw.gxzf.gov.cn/gxgq/',
+        'http://gzw.gxzf.gov.cn/dsgz/',
+        'http://gzw.gxzf.gov.cn/wsbs1/',
+        'http://gzw.gxzf.gov.cn/qyxx/',
+        'http://gzw.gxzf.gov.cn/ldry/index.shtml',
+        'http://gzw.gxzf.gov.cn/xxgk/gknr/zfcggg/',
+        'http://gzw.gxzf.gov.cn/xxgk/gknr/zfcgjg/',
+        'http://gzw.gxzf.gov.cn/dsgzzx/',
+        'http://gzw.gxzf.gov.cn/jbpt/t5085612.shtml',
+        'http://gzw.gxzf.gov.cn/xxgk/',
+        'http://gzw.gxzf.gov.cn/xxgk/gknr/ldjjjfg/',
+        'http://gzw.gxzf.gov.cn/xxgk/xxgkzn/',
+        'http://gzw.gxzf.gov.cn/xxgk/gknr/zfxxgkjbml/',
+        'http://gzw.gxzf.gov.cn/hdjl/',
+        'http://gzw.gxzf.gov.cn/hdjl/myzj/',
+        'http://gzw.gxzf.gov.cn/hdjl/spdb/',
+        'http://gzw.gxzf.gov.cn/hdjl/zlxz/',
+        'http://gzw.gxzf.gov.cn/xwzx/',
+        'http://gzw.gxzf.gov.cn/xxgk/gknr/zcjd/',
+        'http://gzw.gxzf.gov.cn/xxgk/gknr/cwxx/',
+        'http://gzw.gxzf.gov.cn/xxgk/gknr/rsxx/',
+        'http://gzw.gxzf.gov.cn/xxgk/gknr/ghjh/',
+        'http://gzw.gxzf.gov.cn/xxgk/gknr/xxyxdgfxwj/',
+        'http://gzw.gxzf.gov.cn/xxgk/gknr/jyta/',
+        'http://gzw.gxzf.gov.cn/xxgk/gknr/qzqd/',
+        'http://gzw.gxzf.gov.cn/xxgk/gknr/wzgzbbfb/',
+        'http://gzw.gxzf.gov.cn/xxgk/zfxxgkgzndbg/',
+        'http://gzw.gxzf.gov.cn/wjzx/2026nwj/',
+        'http://gzw.gxzf.gov.cn/ztzl/rdzt/tjqlgqjs_1/',
+        'http://gzw.gxzf.gov.cn/ztzl/rdzt/tjqljgjs_1/',
+        'http://gzw.gxzf.gov.cn/xxgk/gknr/tjxx/',
+    ]
     start_urls = ['http://gzw.gxzf.gov.cn/xwzx/gzdt/', 'http://gzw.gxzf.gov.cn/xwzx/gzgg/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +282,14 @@ class XPathGzwGxzfGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +313,24 @@ class XPathGzwGxzfGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

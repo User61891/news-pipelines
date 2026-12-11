@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.htm",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,55 @@ class XPathZwgkMctGovCnSpider(scrapy.Spider):
     source_site = 'https://zwgk.mct.gov.cn/'
     allowed_domains = ['mct.gov.cn']
     entry_url = 'https://zwgk.mct.gov.cn/'
-    section_urls = ['https://zwgk.mct.gov.cn/', 'https://www.mct.gov.cn/whzx/whyw/', 'https://www.mct.gov.cn/whzx/bnsj/', 'https://www.mct.gov.cn/whzx/zsdw/']
+    section_urls = [
+        'https://zwgk.mct.gov.cn/',
+        'https://www.mct.gov.cn/whzx/whyw/',
+        'https://www.mct.gov.cn/whzx/bnsj/',
+        'https://www.mct.gov.cn/whzx/zsdw/',
+        'https://www.mct.gov.cn/whzx/szyw/',
+        'https://www.mct.gov.cn/whzx/ldhd/',
+        'https://www.mct.gov.cn/whzx/qgwhxxlb/',
+        'https://www.mct.gov.cn/hdjl/xwfbh/',
+        'https://zwgk.mct.gov.cn/zfxxgkml/zcfg/fl/',
+        'https://zwgk.mct.gov.cn/zfxxgkml/zcfg/xzfg/',
+        'https://zwgk.mct.gov.cn/zfxxgkml/zcfg/bmgz/',
+        'https://zwgk.mct.gov.cn/zfxxgkml/zcfg/gfxwj/',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/463/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/464/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/465/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/471/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/488/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/489/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/490/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/491/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/494/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/495/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/496/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/522/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/518/519/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/518/520/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/521/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/503/505/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/503/507/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/503/510/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/503/511/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/503/512/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/503/514/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/503/509/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/503/515/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/480/481/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/480/482/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/483/484/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/483/486/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/472/476/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/466/468/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/503/504/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/503/506/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/503/508/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/503/513/index_3081.html',
+        'https://zwgk.mct.gov.cn/zfxxgkml/447/472/475/index_3081.html',
+        'https://www.mct.gov.cn/whzx/zxgz/',
+    ]
     start_urls = ['https://zwgk.mct.gov.cn/', 'https://www.mct.gov.cn/whzx/whyw/', 'https://www.mct.gov.cn/whzx/bnsj/', 'https://www.mct.gov.cn/whzx/zsdw/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +296,14 @@ class XPathZwgkMctGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +327,24 @@ class XPathZwgkMctGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

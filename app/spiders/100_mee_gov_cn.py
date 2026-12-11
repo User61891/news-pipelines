@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.shtml",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,85 @@ class XPathMeeGovCnSpider(scrapy.Spider):
     source_site = 'https://www.mee.gov.cn/'
     allowed_domains = ['mee.gov.cn']
     entry_url = 'https://www.mee.gov.cn/'
-    section_urls = ['https://www.mee.gov.cn/']
+    section_urls = [
+        'https://www.mee.gov.cn/ywdt/xwfb/',
+        'https://www.mee.gov.cn/ywdt/zbft/',
+        'https://www.mee.gov.cn/ywdt/gsgg/',
+        'https://www.mee.gov.cn/zjhb/ldzc/sjl/',
+        'https://www.mee.gov.cn/zjhb/ldzc/hrq/',
+        'https://www.mee.gov.cn/zjhb/ldzc/gf/',
+        'https://www.mee.gov.cn/zjhb/ldzc/lxy/',
+        'https://www.mee.gov.cn/zjhb/ldzc/dbt/',
+        'https://www.mee.gov.cn/zjhb/ldzc/lg/',
+        'https://www.mee.gov.cn/zjhb/ldzc/xbj/',
+        'https://www.mee.gov.cn/zjhb/zyzz/',
+        'https://www.mee.gov.cn/zjhb?name=0',
+        'https://www.mee.gov.cn/zcwj/zyygwj/',
+        'https://www.mee.gov.cn/zcwj/gwywj/',
+        'https://www.mee.gov.cn/zcwj/bwj/',
+        'https://www.mee.gov.cn/zcwj/bgtwj/',
+        'https://www.mee.gov.cn/zcwj/xzspwj/',
+        'https://www.mee.gov.cn/zcwj/haqjwj/',
+        'https://www.mee.gov.cn/zcwj/qt/',
+        'https://www.mee.gov.cn/zcwj/zcjd/',
+        'https://www.mee.gov.cn/wjk/',
+        'https://www.mee.gov.cn/gzk/',
+        'https://www.mee.gov.cn/zcwj/bwj/gg/',
+        'https://www.mee.gov.cn/zcwj/bwj/wj/',
+        'https://www.mee.gov.cn/zcwj/bgtwj/wj/',
+        'https://www.mee.gov.cn/zcwj/haqjwj/wj/',
+        'https://www.mee.gov.cn/hjzl/sthjzk/',
+        'https://www.mee.gov.cn/hjzl/sthjzk/zghjzkgb/',
+        'https://www.mee.gov.cn/hjzl/sthjzk/hjzywr/',
+        'https://www.mee.gov.cn/hjzl/sthjzk/jagb/',
+        'https://www.mee.gov.cn/hjzl/shj/',
+        'https://www.mee.gov.cn/hjzl/shj/qgdbszlzk/',
+        'https://www.mee.gov.cn/hjzl/shj/hsycszzb/',
+        'https://www.mee.gov.cn/hjzl/shj/dbsszyb/',
+        'https://www.mee.gov.cn/hjzl/dqhj/',
+        'https://www.mee.gov.cn/hjzl/dqhj/qgkqzlzk/',
+        'https://www.mee.gov.cn/',
+        'https://www.mee.gov.cn/ywdt/szyw/',
+        'https://www.mee.gov.cn/ywdt/hjywnews/',
+        'https://www.mee.gov.cn/ywdt/dfnews/',
+        'https://www.mee.gov.cn/ywdt/bgt/xzcf/',
+        'https://www.mee.gov.cn/ywdt/bgt/zfxx/',
+        'https://www.mee.gov.cn/ywdt/bgt/tb/',
+        'https://www.mee.gov.cn/xxgk2018/xxgk/xzgfxwj/',
+        'https://www.mee.gov.cn/xxgk/bmyjsgl/',
+        'https://www.mee.gov.cn/xxgk2018/160/167/183/index_6700.html',
+        'https://www.mee.gov.cn/ywgz/zysthjbhdc/',
+        'https://www.mee.gov.cn/ywgz/fgbz/',
+        'https://www.mee.gov.cn/ywgz/zcghtjdd/',
+        'https://www.mee.gov.cn/ywgz/kjycw/',
+        'https://www.mee.gov.cn/ywgz/zrstbh/',
+        'https://www.mee.gov.cn/ywgz/ssthjbh/',
+        'https://www.mee.gov.cn/ywgz/hysthjbh/',
+        'https://www.mee.gov.cn/ywgz/dqhjbh/',
+        'https://www.mee.gov.cn/ywgz/ydqhbh/',
+        'https://www.mee.gov.cn/ywgz/trsthjbh/',
+        'https://www.mee.gov.cn/ywgz/gtfwyhxpgl/',
+        'https://www.mee.gov.cn/ywgz/pwxkgl/',
+        'https://www.mee.gov.cn/ywgz/sthjjcgl/',
+        'https://www.mee.gov.cn/ywgz/sthjzf/',
+        'https://www.mee.gov.cn/ywgz/gjjlhz/',
+        'https://www.mee.gov.cn/ywgz/xcjy/',
+        'https://www.mee.gov.cn/ywgz/hjyj/',
+        'https://www.mee.gov.cn/ywgz/hjyxpj/jsxmhjyxpj/ypzxmgg/',
+        'https://www.mee.gov.cn/ywgz/hjyxpj/jsxmhjyxpj/xmslqk/',
+        'https://www.mee.gov.cn/djgz/jgdj/',
+        'https://www.mee.gov.cn/ywgz/hjyxpj/',
+        'https://www.mee.gov.cn/ywgz/hjyxpj/jsxmhjyxpj/',
+        'https://www.mee.gov.cn/ywgz/hjyxpj/qyyghhjyxpj/',
+        'https://www.mee.gov.cn/ywgz/hjyxpj/jsxmhjyxpj/nscxmgs/',
+        'https://www.mee.gov.cn/ywgz/xztzyrs/',
+        'https://www.mee.gov.cn/ywgz/xztzyrs/rcgl/',
+        'https://www.mee.gov.cn/hdjl/yjzj/',
+        'https://www.mee.gov.cn/hjzl/sthjzk/sthjtjnb/',
+        'https://www.mee.gov.cn/hjzl/sthjzk/ydyhjgl/',
+        'https://www.mee.gov.cn/hjzl/dqhj/cskqzlzkyb/',
+        'https://www.mee.gov.cn/hjzl/dqhj/kqzlyb/',
+    ]
     start_urls = ['https://www.mee.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +326,14 @@ class XPathMeeGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +357,24 @@ class XPathMeeGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

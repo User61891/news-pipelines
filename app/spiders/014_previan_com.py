@@ -82,7 +82,7 @@ def _int_header(response, name):
 class PrevianComSpider(scrapy.Spider):
     name = '014_previan_com'
     site_id = 'previan.com'
-    site_name = 'Previan'
+    site_name = '普雷维安'
     site_type = 'tech'
     language = 'en'
     source_title = 'Previan'
@@ -91,7 +91,11 @@ class PrevianComSpider(scrapy.Spider):
     source_site = 'https://previan.com/'
     allowed_domains = ['previan.com']
     entry_url = 'https://previan.com/'
-    section_urls = ['https://previan.com/wp-json/wp/v2/posts']
+    section_urls = [
+        'https://previan.com/wp-json/wp/v2/posts',
+        'https://previan.com/category/uncategorized-en/',
+        'https://previan.com/fr/category/uncategorized-fr/',
+    ]
     start_urls = ['https://previan.com/wp-json/wp/v2/posts?per_page=50&page=1']
     strict_news_only = False
     target_content_types = ("application/json",)
@@ -164,6 +168,9 @@ class PrevianComSpider(scrapy.Spider):
         if not link:
             link = f"https://previan.com/?p={post.get('id') or ''}"
         if not title and not content:
+            return None
+        if len(content) < 30:
+            # 内容过短（如只有面包屑/空正文），跳过
             return None
         content_md = html_to_markdown(content_html, link)
         images = html_images(content_html, link)

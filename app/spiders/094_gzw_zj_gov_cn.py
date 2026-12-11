@@ -137,7 +137,36 @@ class XPathGzwZjGovCnSpider(scrapy.Spider):
     source_site = 'http://gzw.zj.gov.cn/'
     allowed_domains = ['zj.gov.cn']
     entry_url = 'http://gzw.zj.gov.cn/'
-    section_urls = ['http://gzw.zj.gov.cn/']
+    section_urls = [
+        'http://gzw.zj.gov.cn/col/col1229430728/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430735/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430638/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430652/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430732/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430915/index.html?number=D001',
+        'http://gzw.zj.gov.cn/col/col1229430661/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430704/index.html',
+        'http://gzw.zj.gov.cn/col/col1229452078/index.html',
+        'http://gzw.zj.gov.cn/col/col1229452119/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430717/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430932/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430933/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430929/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430931/index.html',
+        'http://gzw.zj.gov.cn/col/col1229896062/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430935/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430936/index.html',
+        'http://gzw.zj.gov.cn/col/col1229562581/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430753/index.html',
+        'http://gzw.zj.gov.cn/col/col1229838688/index.html',
+        'http://gzw.zj.gov.cn/col/col1229838694/index.html',
+        'http://gzw.zj.gov.cn/col/col1229838696/index.html',
+        'http://gzw.zj.gov.cn/col/col1229839255/index.html',
+        'http://gzw.zj.gov.cn/col/col1229826061/index.html',
+        'http://gzw.zj.gov.cn/col/col1229826062/index.html',
+        'http://gzw.zj.gov.cn/col/col1229430914/index.html',
+        'http://gzw.zj.gov.cn/',
+    ]
     start_urls = ['http://gzw.zj.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +277,14 @@ class XPathGzwZjGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +308,24 @@ class XPathGzwZjGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

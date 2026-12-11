@@ -131,7 +131,7 @@ def _normalize_date(value):
 class XPathUdeskCnSpider(scrapy.Spider):
     name = '122_udesk_cn'
     site_id = 'udesk.cn'
-    site_name = 'udesk.cn'
+    site_name = '沃丰科技'
     site_type = 'smart'
     language = 'zh-CN'
     source_title = 'udesk.cn'
@@ -140,7 +140,34 @@ class XPathUdeskCnSpider(scrapy.Spider):
     source_site = 'https://www.udesk.cn/gaussmind/kcs.html'
     allowed_domains = ['udesk.cn']
     entry_url = 'https://www.udesk.cn/gaussmind/kcs.html'
-    section_urls = ['https://www.udesk.cn/sitemap.xml']
+    section_urls = [
+        'https://www.udesk.cn/feature_weifeng.html',
+        'https://www.udesk.cn/industry-solution/fast-consumption.html',
+        'https://www.udesk.cn/industry-solution/chain.html',
+        'https://www.udesk.cn/industry-solution/home-appliances.html',
+        'https://www.udesk.cn/industry-solution/equipment-manufacturing.html',
+        'https://www.udesk.cn/industry-solution/industrial-robot.html',
+        'https://www.udesk.cn/industry-solution/electronic.html',
+        'https://www.udesk.cn/industry-solution/biological-medicine.html',
+        'https://www.udesk.cn/industry-solution/medical-apparatus-and-instruments.html',
+        'https://www.udesk.cn/industry-solution/car.html',
+        'https://www.udesk.cn/industry-solution/bank.html',
+        'https://www.udesk.cn/industry-solution/insurance.html',
+        'https://www.udesk.cn/industry-solution/airport.html',
+        'https://www.udesk.cn/industry-solution/rail-traffic.html',
+        'https://www.udesk.cn/industry-solution/material-flow.html',
+        'https://www.udesk.cn/active/onlinedemo.html',
+        'https://www.udesk.cn/industry-solution/enterprise-intelligent-customer.html',
+        'https://www.udesk.cn/ucm/',
+        'https://www.udesk.cn/ucm/report',
+        'https://www.udesk.cn/feature_mobile.html',
+        'https://www.udesk.cn/joinus.html',
+        'https://www.udesk.cn/sitemap.xml',
+        'https://www.udesk.cn/ucm/faq/',
+        'https://www.udesk.cn/ucm/update/',
+        'https://www.udesk.cn/ucm/solution/',
+        'https://www.udesk.cn/ucm/udesknews/',
+    ]
     start_urls = ['https://www.udesk.cn/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -302,4 +329,24 @@ class XPathUdeskCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

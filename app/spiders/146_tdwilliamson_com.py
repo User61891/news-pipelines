@@ -156,7 +156,7 @@ def _date_from_url(url):
 class TdwilliamsonComSpider(scrapy.Spider):
     name = '146_tdwilliamson_com'
     site_id = 'tdwilliamson.com'
-    site_name = 'T.D. Williamson'
+    site_name = 'T.D.威廉森'
     site_type = 'inspect'
     language = 'en'
     source_title = 'T.D. Williamson'
@@ -165,7 +165,17 @@ class TdwilliamsonComSpider(scrapy.Spider):
     source_site = 'https://www.tdwilliamson.com/'
     allowed_domains = ['tdwilliamson.com']
     entry_url = 'https://www.tdwilliamson.com/'
-    section_urls = ['https://www.tdwilliamson.com/sitemap.xml']
+    section_urls = [
+        'https://www.tdwilliamson.com/in-service-welding',
+        'https://www.tdwilliamson.com/resources/product-bulletins',
+        'https://www.tdwilliamson.com/resources/case-studies',
+        'https://www.tdwilliamson.com/resources/papers',
+        'https://www.tdwilliamson.com/resources/webinars',
+        'https://www.tdwilliamson.com/resources/videos',
+        'https://www.tdwilliamson.com/resources/news',
+        'https://www.tdwilliamson.com/manufacturing',
+        'https://www.tdwilliamson.com/code-of-conduct',
+    ]
     start_urls = ['https://www.tdwilliamson.com/sitemap.xml']
     strict_news_only = False
     target_content_types = ("text/xml", "application/xml", "application/rss+xml")
@@ -210,14 +220,15 @@ class TdwilliamsonComSpider(scrapy.Spider):
                 if sub:
                     yield scrapy.Request(sub, callback=self.parse_sitemap)
             return
-        for loc in selector.xpath("//*[local-name()='url']/*[local-name()='loc']/text()").getall():
-            url = loc.strip()
+        for url_node in selector.xpath("//*[local-name()='url']"):
+            url = (url_node.xpath("./*[local-name()='loc']/text()").get() or "").strip()
+            lastmod = (url_node.xpath("./*[local-name()='lastmod']/text()").get() or "").strip()
             if not url or url in self._seen:
                 continue
             self._seen.add(url)
             if self._excluded(url) or not self._is_detail(url):
                 continue
-            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url})
+            yield scrapy.Request(url, callback=self.parse_detail, meta={"url": url, "lastmod": lastmod})
 
     def _excluded(self, url):
         return any(re.search(pat, url, re.I) for pat in _EXCLUDE_URL_RES)
@@ -239,6 +250,8 @@ class TdwilliamsonComSpider(scrapy.Spider):
         content_md = html_to_markdown(content_html, url)
         images = html_images(content_html, url)
         date_text = self._extract_date(selector, url)
+        if not date_text and response.meta.get("lastmod"):
+            date_text = str(response.meta["lastmod"])[:10]
         section = self._section_for(url)
         yield {
             "title": title[:300],

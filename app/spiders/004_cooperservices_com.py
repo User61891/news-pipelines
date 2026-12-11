@@ -84,7 +84,7 @@ def _int_header(response, name):
 class CooperservicesComSpider(scrapy.Spider):
     name = '004_cooperservices_com'
     site_id = 'cooperservices.com'
-    site_name = 'Cooper Machinery Services'
+    site_name = '库珀机械服务'
     site_type = 'tech'
     language = 'en'
     source_title = 'Cooper Machinery Services'
@@ -93,7 +93,12 @@ class CooperservicesComSpider(scrapy.Spider):
     source_site = 'https://www.cooperservices.com/'
     allowed_domains = ['cooperservices.com']
     entry_url = 'https://www.cooperservices.com/'
-    section_urls = ['https://www.cooperservices.com/wp-json/wp/v2/posts', 'https://www.cooperservices.com/wp-json/wp/v2/event_listing', 'https://www.cooperservices.com/wp-json/wp/v2/portfolio']
+    section_urls = [
+        'https://www.cooperservices.com/news/',
+        'https://www.cooperservices.com/wp-json/wp/v2/posts',
+        'https://www.cooperservices.com/wp-json/wp/v2/event_listing',
+        'https://www.cooperservices.com/wp-json/wp/v2/portfolio',
+    ]
     start_urls = ['https://www.cooperservices.com/wp-json/wp/v2/posts?per_page=50&page=1']
     strict_news_only = False
     target_content_types = ("application/json",)
@@ -166,6 +171,12 @@ class CooperservicesComSpider(scrapy.Spider):
         if not link:
             link = f"https://www.cooperservices.com/?p={post.get('id') or ''}"
         if not title and not content:
+            return None
+        if len(content) < 30:
+            # 内容过短（如只有面包屑/空正文），跳过
+            return None
+        if len(content) < 30:
+            # 内容过短（如只有 "Back to News" 面包屑），视为空正文噪音，跳过
             return None
         content_md = html_to_markdown(content_html, link)
         images = html_images(content_html, link)

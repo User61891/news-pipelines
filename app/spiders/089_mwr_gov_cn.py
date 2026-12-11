@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,74 @@ class XPathMwrGovCnSpider(scrapy.Spider):
     source_site = 'http://www.mwr.gov.cn/zwgk/'
     allowed_domains = ['mwr.gov.cn']
     entry_url = 'http://www.mwr.gov.cn/zwgk/'
-    section_urls = ['http://www.mwr.gov.cn/zwgk/']
+    section_urls = [
+        'http://www.mwr.gov.cn/jg/bzzc/liguoying/',
+        'http://www.mwr.gov.cn/jg/bzzc/zlm/',
+        'http://www.mwr.gov.cn/jg/bzzc/cm/',
+        'http://www.mwr.gov.cn/jg/bzzc/lds/',
+        'http://www.mwr.gov.cn/jg/bzzc/wbe/',
+        'http://www.mwr.gov.cn/jg/bzzc/szy/',
+        'http://www.mwr.gov.cn/xw/',
+        'http://www.mwr.gov.cn/xw/szyw/',
+        'http://www.mwr.gov.cn/xw/slyw/',
+        'http://www.mwr.gov.cn/xw/xwfbh/',
+        'http://www.mwr.gov.cn/xw/sjzs/',
+        'http://www.mwr.gov.cn/xw/dfss/',
+        'http://www.mwr.gov.cn/xw/mtzs/',
+        'http://www.mwr.gov.cn/xw/ztbd/',
+        'http://www.mwr.gov.cn/xw/wszt/',
+        'http://www.mwr.gov.cn/zw/zgzygwywj/',
+        'http://www.mwr.gov.cn/zw/zwxxgkzl/',
+        'http://www.mwr.gov.cn/zw/tzgg/',
+        'http://www.mwr.gov.cn/zw/slbgb/',
+        'http://www.mwr.gov.cn/zw/zdhyxx/',
+        'http://www.mwr.gov.cn/zw/ghjh/',
+        'http://www.mwr.gov.cn/zw/zcfg/',
+        'http://www.mwr.gov.cn/zw/zcjd/',
+        'http://www.mwr.gov.cn/zw/rsxx/',
+        'http://www.mwr.gov.cn/zw/cwxx/',
+        'http://www.mwr.gov.cn/zw/qzqd/',
+        'http://www.mwr.gov.cn/fw/spgg/',
+        'http://www.mwr.gov.cn/fw/slgs/',
+        'http://www.mwr.gov.cn/fw/slxf/',
+        'http://www.mwr.gov.cn/hd/',
+        'http://www.mwr.gov.cn/hd/zxft/',
+        'http://www.mwr.gov.cn/zwgk/',
+        'http://www.mwr.gov.cn/zw/tzgg/tzgs/',
+        'http://www.mwr.gov.cn/zw/zcfg/fl/',
+        'http://www.mwr.gov.cn/zw/zcfg/xzfghfgxwj/',
+        'http://www.mwr.gov.cn/zw/zcfg/bmgz/',
+        'http://www.mwr.gov.cn/zw/zcfg/gfxwj/',
+        'http://www.mwr.gov.cn/zwgk/367/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/370/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/376/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/377/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/378/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/379/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/383/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/384/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/385/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/389/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/392/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/395/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/398/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/399/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/400/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/401/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/379/380/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/379/381/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/379/382/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/386/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/387/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/388/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/390/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/391/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/392/393/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/392/394/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/395/396/list.html',
+        'http://www.mwr.gov.cn/zwgk/367/395/397/list.html',
+        'http://www.mwr.gov.cn/sj/jbjc/slfpjb/',
+    ]
     start_urls = ['http://www.mwr.gov.cn/zwgk/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +315,14 @@ class XPathMwrGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +346,24 @@ class XPathMwrGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

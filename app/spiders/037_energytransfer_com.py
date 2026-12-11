@@ -63,7 +63,7 @@ def _iso_date(value):
 class XPathEnergytransferComSpider(scrapy.Spider):
     name = '037_energytransfer_com'
     site_id = 'energytransfer.com'
-    site_name = 'energy transfer'
+    site_name = '能源传输'
     site_type = 'pipe'
     language = 'en'
     source_title = 'energy transfer'
@@ -72,7 +72,11 @@ class XPathEnergytransferComSpider(scrapy.Spider):
     source_site = 'https://www.energytransfer.com/'
     allowed_domains = ['energytransfer.com', 'gcs-web.com']
     entry_url = 'https://www.energytransfer.com/'
-    section_urls = ['https://www.energytransfer.com/']
+    section_urls = [
+        'https://www.energytransfer.com/',
+        'https://www.energytransfer.com/news/',
+        'https://www.energytransfer.com/newsroom/',
+    ]
     start_urls = ['https://www.energytransfer.com/']
     strict_news_only = True
     target_content_types = ("text/html", "application/json")

@@ -137,7 +137,52 @@ class XPathPbcGovCnSpider(scrapy.Spider):
     source_site = 'http://www.pbc.gov.cn/'
     allowed_domains = ['pbc.gov.cn']
     entry_url = 'http://www.pbc.gov.cn/'
-    section_urls = ['https://www.pbc.gov.cn/goutongjiaoliu/113456/113469/index.html']
+    section_urls = [
+        'https://www.pbc.gov.cn/goutongjiaoliu/113456/113469/index.html',
+        'https://www.pbc.gov.cn/goutongjiaoliu/113456/2164857/index.html',
+        'https://www.pbc.gov.cn/goutongjiaoliu/113456/113475/index.html',
+        'https://www.pbc.gov.cn/rmyh/3963412/index.html',
+        'https://www.pbc.gov.cn/rmyh/105208/index.html',
+        'https://www.pbc.gov.cn/tiaofasi/144941/144957/index.html',
+        'https://www.pbc.gov.cn/tiaofasi/144941/144953/index.html',
+        'https://www.pbc.gov.cn/tiaofasi/144941/3581332/index.html',
+        'https://www.pbc.gov.cn/tiaofasi/144941/144943/index.html',
+        'https://www.pbc.gov.cn/tiaofasi/144941/144979/index.html',
+        'https://www.pbc.gov.cn/huobizhengceersi/214481/3868581/index.html',
+        'https://www.pbc.gov.cn/huobizhengceersi/214481/214511/index.html',
+        'https://www.pbc.gov.cn/zhengcehuobisi/125207/125227/125963/index.html',
+        'https://www.pbc.gov.cn/xindaishichangsi/5443861/5443863/index.html',
+        'https://www.pbc.gov.cn/xindaishichangsi/5443861/5443865/index.html',
+        'https://www.pbc.gov.cn/jinrongshichangsi/147160/147173/index.html',
+        'https://www.pbc.gov.cn/jinrongwendingju/146766/146770/index.html',
+        'https://www.pbc.gov.cn/jinrongwendingju/146766/146772/index.html',
+        'https://www.pbc.gov.cn/diaochatongjisi/116219/116225/index.html',
+        'https://www.pbc.gov.cn/diaochatongjisi/116219/116227/index.html',
+        'https://www.pbc.gov.cn/diaochatongjisi/116219/116229/index.html',
+        'https://www.pbc.gov.cn/diaochatongjisi/116219/116221/index.html',
+        'https://www.pbc.gov.cn/zhifujiesuansi/128525/128527/index.html',
+        'https://www.pbc.gov.cn/zhifujiesuansi/128525/128535/index.html',
+        'https://www.pbc.gov.cn/zhifujiesuansi/128525/128545/index.html',
+        'https://www.pbc.gov.cn/kejisi/146812/146814/index.html',
+        'https://www.pbc.gov.cn/kejisi/146812/146832/index.html',
+        'https://www.pbc.gov.cn/huobijinyinju/147948/147954/index.html',
+        'https://www.pbc.gov.cn/huobijinyinju/147948/161763/index.html',
+        'https://www.pbc.gov.cn/huobijinyinju/147948/147964/index.html',
+        'https://www.pbc.gov.cn/huobijinyinju/147948/147966/index.html',
+        'https://www.pbc.gov.cn/guokuju/136142/136150/index.html',
+        'https://www.pbc.gov.cn/guokuju/136142/136152/index.html',
+        'https://www.pbc.gov.cn/guojisi/144449/144458/index.html',
+        'https://www.pbc.gov.cn/zhengxinguanliju/128332/128334/index.html',
+        'https://www.pbc.gov.cn/zhengxinguanliju/128332/128338/index.html',
+        'https://www.pbc.gov.cn/fanxiqianju/135153/135155/index.html',
+        'https://www.pbc.gov.cn/fanxiqianju/135153/135173/index.html',
+        'https://www.pbc.gov.cn/fanxiqianju/135153/135282/index.html',
+        'https://www.pbc.gov.cn/zhengwugongkai/4081330/4406346/4693549/index.html',
+        'https://www.pbc.gov.cn/zhengwugongkai/4081330/4081344/4081407/4081705/index.html',
+        'https://www.pbc.gov.cn/zhengwugongkai/4081330/4081344/4081410/index.html',
+        'https://www.pbc.gov.cn/zhengwugongkai/4081330/4081344/4081419/4081727/index.html',
+        'https://www.pbc.gov.cn/redianzhuanti/118742/4122386/4122510/index.html',
+    ]
     start_urls = ['https://www.pbc.gov.cn/goutongjiaoliu/113456/113469/index.html']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -249,11 +294,14 @@ class XPathPbcGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -277,4 +325,24 @@ class XPathPbcGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

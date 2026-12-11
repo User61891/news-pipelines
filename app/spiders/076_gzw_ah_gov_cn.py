@@ -137,7 +137,49 @@ class XPathGzwAhGovCnSpider(scrapy.Spider):
     source_site = 'http://gzw.ah.gov.cn/'
     allowed_domains = ['ah.gov.cn']
     entry_url = 'http://gzw.ah.gov.cn/'
-    section_urls = ['http://gzw.ah.gov.cn/ahgz/tzgg/index.html']
+    section_urls = [
+        'http://gzw.ah.gov.cn/ahgz/index.html',
+        'http://gzw.ah.gov.cn/hdjl/index.html',
+        'http://gzw.ah.gov.cn/ahgz/szywen/index.html',
+        'http://gzw.ah.gov.cn/ahgz/gzyw/index.html',
+        'http://gzw.ah.gov.cn/ahgz/gzjg/index.html',
+        'http://gzw.ah.gov.cn/ssqy/yxjc/index.html',
+        'http://gzw.ah.gov.cn/ahgz/gqdj/index.html',
+        'http://gzw.ah.gov.cn/ahgz/ggcx/index.html',
+        'http://gzw.ah.gov.cn/ssqy/qyfc/index.html',
+        'http://gzw.ah.gov.cn/ssqy/qyrm/index.html',
+        'http://gzw.ah.gov.cn/ahgz/mtzx/index.html',
+        'http://gzw.ah.gov.cn/hdjl/zrxx/index.html',
+        'http://gzw.ah.gov.cn/ahgz/tzgg/index.html',
+        'https://gzw.ah.gov.cn/ztzl/zt/index.html',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796711&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43795501&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6717051&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796681&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796631&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796551&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6717061&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6717581&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796641&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796671&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796581&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796591&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796601&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796611&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=43796691&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6716331&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6716341&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6716351&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6716361&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6716371&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6716381&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6717701&action=list',
+        'https://gzw.ah.gov.cn/public/column/7031?type=4&catId=6717711&action=list',
+        'https://gzw.ah.gov.cn/hdjl/zjdc/index.html',
+        'https://gzw.ah.gov.cn/hdjl/zxft/index.html',
+        'https://gzw.ah.gov.cn/hdjl/dwzsk/index.html',
+        'https://gzw.ah.gov.cn/public/column/7031?type=3&action=list',
+    ]
     start_urls = ['http://gzw.ah.gov.cn/ahgz/tzgg/index.html']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +290,14 @@ class XPathGzwAhGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +321,24 @@ class XPathGzwAhGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

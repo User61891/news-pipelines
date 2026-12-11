@@ -141,7 +141,7 @@ def _normalize_date(value):
 class XPathStdSamrGovCnSpider(scrapy.Spider):
     name = '133_std_samr_gov_cn'
     site_id = 'std.samr.gov.cn'
-    site_name = 'std.samr.gov.cn'
+    site_name = '全国标准信息公共服务平台'
     site_type = 'standard'
     language = 'zh-CN'
     source_title = '国家标准公告'
@@ -150,7 +150,40 @@ class XPathStdSamrGovCnSpider(scrapy.Spider):
     source_site = 'https://std.samr.gov.cn/'
     allowed_domains = ['samr.gov.cn', 'sacinfo.org.cn']
     entry_url = 'https://std.samr.gov.cn/'
-    section_urls = ['https://std.samr.gov.cn/noc/nocGB']
+    section_urls = [
+        'https://std.samr.gov.cn/org',
+        'https://std.samr.gov.cn/gb',
+        'https://std.samr.gov.cn/gb/gbOpinion',
+        'https://std.samr.gov.cn/gb/withdrawnReview',
+        'https://std.samr.gov.cn/gb/gbSuggestionPlan',
+        'https://std.samr.gov.cn/gfs/gfsSuggestionPlan',
+        'https://std.samr.gov.cn/gsm/gsmPlanPublic',
+        'https://std.samr.gov.cn/gb/gbqSuggestion',
+        'https://std.samr.gov.cn/gb/gbPlanDraft',
+        'https://std.samr.gov.cn/qbprop/introduce',
+        'https://std.samr.gov.cn/noc/nocGB',
+        'https://std.samr.gov.cn/noc/nocHB',
+        'https://std.samr.gov.cn/noc/nocDB',
+        'https://std.samr.gov.cn/noc/nocCMR',
+        'https://std.samr.gov.cn/noc/nocPlan',
+        'https://std.samr.gov.cn/gb/gbProcessInfo',
+        'https://std.samr.gov.cn/gb/gbzProcessInfo',
+        'https://std.samr.gov.cn/gb/gbQuery',
+        'https://std.samr.gov.cn/org/orgTcQuery',
+        'https://std.samr.gov.cn/gsm/query',
+        'https://std.samr.gov.cn/gfs/query',
+        'https://std.samr.gov.cn/gj',
+        'https://std.samr.gov.cn/gj/news?op=ISO',
+        'https://std.samr.gov.cn/gj/orgCn?type=ISO',
+        'https://std.samr.gov.cn/gj/std?op=ISO',
+        'https://std.samr.gov.cn/gw',
+        'https://std.samr.gov.cn/gw/news?channelId=89',
+        'https://std.samr.gov.cn/gj/news?op=IEC',
+        'https://std.samr.gov.cn/gw/news?channelId=88',
+        'https://std.samr.gov.cn/gw/news?channelId=90',
+        'https://std.samr.gov.cn/gw/news?channelId=91',
+        'https://std.samr.gov.cn/gw/news?channelId=92',
+    ]
     start_urls = ['https://std.samr.gov.cn/noc/nocGB']
     strict_news_only = True
     target_content_types = ("text/html", "application/json")

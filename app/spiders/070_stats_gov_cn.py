@@ -137,7 +137,64 @@ class XPathStatsGovCnSpider(scrapy.Spider):
     source_site = 'https://www.stats.gov.cn/'
     allowed_domains = ['stats.gov.cn']
     entry_url = 'https://www.stats.gov.cn/'
-    section_urls = ['https://www.stats.gov.cn/sj/zxfb/', 'https://www.stats.gov.cn/sj/sjjd/']
+    section_urls = [
+        'https://www.stats.gov.cn/znwd/',
+        'https://www.stats.gov.cn/hd/xmt/',
+        'https://www.stats.gov.cn/xw/szyw/',
+        'https://www.stats.gov.cn/xw/tjxw/',
+        'https://www.stats.gov.cn/sj/',
+        'https://www.stats.gov.cn/gk/',
+        'https://www.stats.gov.cn/hd/',
+        'https://www.stats.gov.cn/zs/',
+        'https://www.stats.gov.cn/zt_18555/',
+        'https://www.stats.gov.cn/xw/tjxw/tjdt/',
+        'https://www.stats.gov.cn/xw/tjxw/tzgg/',
+        'https://www.stats.gov.cn/zt_18555/zthd/sjtjr/tjr17/index.html',
+        'https://www.stats.gov.cn/gk/xxgk/',
+        'http://www.stats.gov.cn/xxgk/list1.html',
+        'http://www.stats.gov.cn/xxgk/list2.html',
+        'http://www.stats.gov.cn/xxgk/list3.html',
+        'http://www.stats.gov.cn/xxgk/list4.html',
+        'http://www.stats.gov.cn/xxgk/list6.html',
+        'https://www.stats.gov.cn/sj/pcsj/',
+        'https://www.stats.gov.cn/sj/ndsj/',
+        'https://www.stats.gov.cn/sj/fbrc/',
+        'https://www.stats.gov.cn/fw/jgrd/',
+        'https://www.stats.gov.cn/fw/xzsp/xmsp/',
+        'https://www.stats.gov.cn/fw/bmdcxmsp/',
+        'https://www.stats.gov.cn/fw/dftjxmgl/',
+        'https://www.stats.gov.cn/fw/wgsj/',
+        'https://www.stats.gov.cn/zgzlg/sy/',
+        'https://www.stats.gov.cn/fw/sjzb/',
+        'https://www.stats.gov.cn/fw/tjzyjszgks/',
+        'https://www.stats.gov.cn/hd/znwd/',
+        'https://www.stats.gov.cn/hd/yjzjfb/',
+        'https://www.stats.gov.cn/hd/zxft_19076/',
+        'https://www.stats.gov.cn/sj/zxfb/',
+        'https://www.stats.gov.cn/sj/sjjd/',
+        'https://www.stats.gov.cn/sj/xwfbh/fbhwd/',
+        'https://www.stats.gov.cn/sj/tjgb/ndtjgb/',
+        'https://www.stats.gov.cn/sj/tjgb/jjpcgb/',
+        'https://www.stats.gov.cn/sj/tjgb/rkpcgb/',
+        'https://www.stats.gov.cn/sj/tjgb/nypcgb/',
+        'https://www.stats.gov.cn/sj/tjzd/',
+        'https://www.stats.gov.cn/sj/tjbz/gjtjbz/',
+        'https://www.stats.gov.cn/gk/tjfg/',
+        'https://www.stats.gov.cn/gk/tjfg/tjfl/',
+        'https://www.stats.gov.cn/gk/tjfg/xzfg/',
+        'https://www.stats.gov.cn/gk/tjfg/gz/',
+        'https://www.stats.gov.cn/gk/tjfg/gfxwj/',
+        'https://www.stats.gov.cn/gk/tjfg/dftjfg/',
+        'https://www.stats.gov.cn/gk/tjfg/xgfxfg/',
+        'https://www.stats.gov.cn/gk/zcjd/',
+        'https://www.stats.gov.cn/xw/szyw/zyjs/',
+        'https://www.stats.gov.cn/sj/zxfbhjd/',
+        'https://www.stats.gov.cn/gk/tjfg/dnfg/',
+        'https://www.stats.gov.cn/xxgk/rsxx/rsrm/',
+        'https://www.stats.gov.cn/xxgk/cwxx/bmys/',
+        'https://www.stats.gov.cn/xxgk/cwxx/bmjs/',
+        'https://www.stats.gov.cn/fw/gwyzl/',
+    ]
     start_urls = ['https://www.stats.gov.cn/sj/zxfb/', 'https://www.stats.gov.cn/sj/sjjd/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +305,14 @@ class XPathStatsGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +336,24 @@ class XPathStatsGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

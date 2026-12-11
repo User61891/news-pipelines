@@ -137,7 +137,61 @@ class XPathGzwShandongGovCnSpider(scrapy.Spider):
     source_site = 'http://gzw.shandong.gov.cn/'
     allowed_domains = ['shandong.gov.cn']
     entry_url = 'http://gzw.shandong.gov.cn/'
-    section_urls = ['http://gzw.shandong.gov.cn/channels/ch00043/', 'http://gzw.shandong.gov.cn/channels/ch00021/']
+    section_urls = [
+        'http://gzw.shandong.gov.cn/channels/ch08093/',
+        'http://gzw.shandong.gov.cn/channels/ch00063/',
+        'http://gzw.shandong.gov.cn/channels/ch00226/',
+        'http://gzw.shandong.gov.cn/channels/ch04619/',
+        'http://gzw.shandong.gov.cn/channels/ch00021/',
+        'http://gzw.shandong.gov.cn/channels/ch00047/',
+        'http://gzw.shandong.gov.cn/channels/ch00043/',
+        'http://gzw.shandong.gov.cn/channels/ch00045/',
+        'http://gzw.shandong.gov.cn/channels/ch00049/',
+        'http://gzw.shandong.gov.cn/channels/ch00282/',
+        'http://gzw.shandong.gov.cn/channels/ch04565/',
+        'http://gzw.shandong.gov.cn/channels/ch04567/',
+        'http://gzw.shandong.gov.cn/channels/ch00028/',
+        'http://gzw.shandong.gov.cn/channels/ch00030/',
+        'http://gzw.shandong.gov.cn/channels/ch00065/',
+        'http://gzw.shandong.gov.cn/channels/ch00069/',
+        'http://gzw.shandong.gov.cn/channels/ch00084/',
+        'http://gzw.shandong.gov.cn/channels/ch00099/',
+        'http://gzw.shandong.gov.cn/channels/ch08215/',
+        'http://gzw.shandong.gov.cn/channels/ch03850/',
+        'http://gzw.shandong.gov.cn/channels/ch06086/',
+        'http://gzw.shandong.gov.cn/channels/ch06088/',
+        'http://gzw.shandong.gov.cn/channels/ch06139/',
+        'http://gzw.shandong.gov.cn/channels/ch06113/',
+        'http://gzw.shandong.gov.cn/channels/ch06090/',
+        'http://gzw.shandong.gov.cn/channels/ch06392/',
+        'http://gzw.shandong.gov.cn/channels/ch06131/',
+        'http://gzw.shandong.gov.cn/channels/ch06126/',
+        'http://gzw.shandong.gov.cn/channels/ch00037/',
+        'http://gzw.shandong.gov.cn/channels/ch00234/',
+        'http://gzw.shandong.gov.cn/channels/ch00236/',
+        'http://gzw.shandong.gov.cn/channels/ch00230/',
+        'http://gzw.shandong.gov.cn/channels/ch07398/',
+        'http://gzw.shandong.gov.cn/channels/ch00221/',
+        'http://gzw.shandong.gov.cn/channels/ch06941/',
+        'http://gzw.shandong.gov.cn/channels/ch08024/',
+        'http://gzw.shandong.gov.cn/channels/ch08108/',
+        'http://gzw.shandong.gov.cn/channels/ch08274/',
+        'http://gzw.shandong.gov.cn/channels/ch08298/',
+        'http://gzw.shandong.gov.cn/channels/ch08306/',
+        'http://gzw.shandong.gov.cn/channels/ch08627/',
+        'http://gzw.shandong.gov.cn/channels/ch08817/',
+        'http://gzw.shandong.gov.cn/channels/ch08902/',
+        'http://gzw.shandong.gov.cn/channels/ch08906/',
+        'http://gzw.shandong.gov.cn/channels/ch08953/',
+        'http://gzw.shandong.gov.cn/channels/ch08955/',
+        'http://gzw.shandong.gov.cn/channels/ch08684/',
+        'http://gzw.shandong.gov.cn/channels/ch06128/',
+        'http://gzw.shandong.gov.cn/channels/ch06092/',
+        'http://gzw.shandong.gov.cn/channels/ch06124/',
+        'http://gzw.shandong.gov.cn/channels/ch06100/',
+        'http://gzw.shandong.gov.cn/channels/ch06102/',
+        'http://gzw.shandong.gov.cn/channels/ch00039/',
+    ]
     start_urls = ['http://gzw.shandong.gov.cn/channels/ch00043/', 'http://gzw.shandong.gov.cn/channels/ch00021/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +302,14 @@ class XPathGzwShandongGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +333,24 @@ class XPathGzwShandongGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

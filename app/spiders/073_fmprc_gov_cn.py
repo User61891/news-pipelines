@@ -137,7 +137,61 @@ class XPathFmprcGovCnSpider(scrapy.Spider):
     source_site = 'https://www.fmprc.gov.cn/'
     allowed_domains = ['fmprc.gov.cn']
     entry_url = 'https://www.fmprc.gov.cn/'
-    section_urls = ['https://www.fmprc.gov.cn/zyxw/']
+    section_urls = [
+        'https://www.fmprc.gov.cn/zyxw/',
+        'https://www.fmprc.gov.cn/wjbzhd/',
+        'https://www.fmprc.gov.cn/wjb_673085/zfxxgk_674865/',
+        'https://www.fmprc.gov.cn/wjbxw_new/',
+        'https://www.fmprc.gov.cn/wjdt_674879/wsrc_674883/',
+        'https://www.fmprc.gov.cn/fyrbt_673021/',
+        'https://www.fmprc.gov.cn/fyrbt_673021/jzhsl_673025/',
+        'https://www.fmprc.gov.cn/wjdt_674879/sjxw_674887/',
+        'https://www.fmprc.gov.cn/web/wjb_673085/gbclc_603848/',
+        'https://www.fmprc.gov.cn/zwbd_673032/',
+        'https://www.fmprc.gov.cn/zwbd_673032/wshd_673034/',
+        'https://www.fmprc.gov.cn/zwbd_673032/gzhd_673042/',
+        'https://www.fmprc.gov.cn/zwbd_673032/wjzs/',
+        'https://www.fmprc.gov.cn/zwbd_673032/ywfc_673029/',
+        'https://www.fmprc.gov.cn/zwbd_673032/jghd_673046/',
+        'https://www.fmprc.gov.cn/zwbd_673032/whjl/',
+        'https://www.mfa.gov.cn/zyxw/',
+        'https://www.mfa.gov.cn/web/wjbxw_new/',
+        'https://www.mfa.gov.cn/web/fyrbt_673021/',
+        'https://www.mfa.gov.cn/web/wjdt_674879/fyrbt_674889/',
+        'https://www.mfa.gov.cn/web/wjbzhd/',
+        'https://www.mfa.gov.cn/web/wjbz_673089/zyjh_673099/',
+        'https://www.mfa.gov.cn/web/wjdt_674879/gjldrhd_674881/',
+        'https://www.mfa.gov.cn/web/wjdt_674879/wsrc_674883/',
+        'https://www.mfa.gov.cn/web/wjdt_674879/wjbxw_674885/',
+        'https://www.mfa.gov.cn/web/wjdt_674879/sjxw_674887/',
+        'https://www.mfa.gov.cn/web/wjdt_674879/cfhsl_674891/',
+        'https://www.mfa.gov.cn/web/wjdt_674879/dsrm_674893/',
+        'https://www.mfa.gov.cn/web/wjdt_674879/zwbd_674895/',
+        'https://www.mfa.gov.cn/web/wjdt_674879/zcjd/',
+        'https://www.mfa.gov.cn/web/zwbd_673032/wshd_673034/',
+        'https://www.mfa.gov.cn/web/zwbd_673032/gzhd_673042/',
+        'https://www.mfa.gov.cn/web/zwbd_673032/wjzs/',
+        'https://www.mfa.gov.cn/web/zwbd_673032/ywfc_673029/',
+        'https://www.mfa.gov.cn/web/zwbd_673032/jghd_673046/',
+        'https://www.mfa.gov.cn/web/zwbd_673032/whjl/',
+        'https://www.mfa.gov.cn/web/ziliao_674904/zt_674979/',
+        'https://www.mfa.gov.cn/web/ziliao_674904/1179_674909/',
+        'https://www.mfa.gov.cn/web/ziliao_674904/zcwj_674915/',
+        'https://www.mfa.gov.cn/web/wjb_673085/zfxxgk_674865/zcfg/fl/',
+        'https://www.mfa.gov.cn/web/wjb_673085/zfxxgk_674865/zcfg/xzfg/',
+        'https://www.mfa.gov.cn/web/wjb_673085/zfxxgk_674865/zcfg/gz/',
+        'https://www.mfa.gov.cn/web/wjb_673085/zfxxgk_674865/zcfg/xzgfxwj/',
+        'https://www.mfa.gov.cn/web/wjb_673085/zfxxgk_674865/zcfg/zqshgzyj/',
+        'https://www.mfa.gov.cn/web/wjb_673085/zfxxgk_674865/gknrlb/tywj/',
+        'https://www.mfa.gov.cn/web/wjb_673085/zfxxgk_674865/gknrlb/cwxx/',
+        'https://www.mfa.gov.cn/web/wjb_673085/zfxxgk_674865/gknrlb/tafw/',
+        'https://www.mfa.gov.cn/web/wjb_673085/zfxxgk_674865/gknrlb/jytz/',
+        'https://www.mfa.gov.cn/web/wjb_673085/zfxxgk_674865/gknrlb/fzcqdcs/',
+        'https://www.mfa.gov.cn/web/wjb_673085/zfxxgk_674865/zfxxgknb/',
+        'https://www.mfa.gov.cn/web/wjb_673085/zfxxgk_674865/zfxxgknb/zfwzccqk/',
+        'https://www.mfa.gov.cn/web/ziliao_674904/zyjh_674906/',
+        'https://www.mfa.gov.cn/web/ziliao_674904/tytj_674911/tyfg_674913/',
+    ]
     start_urls = ['https://www.fmprc.gov.cn/zyxw/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +302,14 @@ class XPathFmprcGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +333,24 @@ class XPathFmprcGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

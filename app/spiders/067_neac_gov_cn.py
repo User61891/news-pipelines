@@ -137,7 +137,45 @@ class XPathNeacGovCnSpider(scrapy.Spider):
     source_site = 'https://www.neac.gov.cn/'
     allowed_domains = ['neac.gov.cn']
     entry_url = 'https://www.neac.gov.cn/'
-    section_urls = ['https://www.neac.gov.cn/seac/xwzx/index.shtml']
+    section_urls = [
+        'https://www.neac.gov.cn/seac/index.shtml',
+        'https://www.neac.gov.cn/seac/xwzx/index.shtml',
+        'https://www.neac.gov.cn/seac/xxgk/index.shtml',
+        'https://www.neac.gov.cn/seac/ziliao/index.shtml',
+        'https://www.neac.gov.cn/seac/mwjs/zsgx/index.shtml',
+        'https://www.neac.gov.cn/seac/mwjs/zswhdw/index.shtml',
+        'https://www.neac.gov.cn/seac/mwjs/zgst/index.shtml',
+        'https://www.neac.gov.cn/seac/xwzx/mwyw/index.shtml',
+        'https://www.neac.gov.cn/seac/xwzx/mwdt/index.shtml',
+        'https://www.neac.gov.cn/seac/xwzx/wsdt/index.shtml',
+        'https://www.neac.gov.cn/seac/xwzx/dfdt/index.shtml',
+        'https://www.neac.gov.cn/seac/xwzx/smwz/index.shtml',
+        'https://www.neac.gov.cn/seac/xwzx/mtgz/index.shtml',
+        'https://www.neac.gov.cn/seac/xwzx/bsp/index.shtml',
+        'https://www.neac.gov.cn/seac/xxgk/zcjd/index.shtml',
+        'https://www.neac.gov.cn/seac/xxgk/bmyjs/index.shtml',
+        'https://www.neac.gov.cn/seac/xxgk/jyta/index.shtml',
+        'https://www.neac.gov.cn/seac/xxgk/tzgg/index.shtml',
+        'https://www.neac.gov.cn/seac/xxgk/gwykl/index.shtml',
+        'https://www.neac.gov.cn/seac/xxgk/zcfb/index.shtml',
+        'https://www.neac.gov.cn/seac/mztj/spzb/index.shtml',
+        'https://www.neac.gov.cn/seac/c103368/common_list.shtml',
+        'https://www.neac.gov.cn/seac/c103530/common_list.shtml',
+        'https://www.neac.gov.cn/seac/c103533/common_list.shtml',
+        'https://www.neac.gov.cn/seac/c103534/common_list.shtml',
+        'https://www.neac.gov.cn/seac/c103536/common_list.shtml',
+        'https://www.neac.gov.cn/seac/c103657/common_list.shtml',
+        'https://www.neac.gov.cn/seac/c103409/common_list.shtml',
+        'https://www.neac.gov.cn/seac/c103377/sanjiao.shtml',
+        'https://www.neac.gov.cn/seac/xxgk/fzgh/index.shtml',
+        'https://www.neac.gov.cn/seac/xxgk/xxgknb/index.shtml',
+        'https://www.neac.gov.cn/seac/c103601/xxgk_lrlist.shtml',
+        'https://www.neac.gov.cn/seac/c103544/common_list.shtml',
+        'https://www.neac.gov.cn/seac/c103545/common_list.shtml',
+        'https://www.neac.gov.cn/seac/c103547/common_list.shtml',
+        'https://www.neac.gov.cn/seac/c103548/common_list.shtml',
+        'https://www.neac.gov.cn/seac/c103391/common_list.shtml',
+    ]
     start_urls = ['https://www.neac.gov.cn/seac/xwzx/index.shtml']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +286,14 @@ class XPathNeacGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +317,24 @@ class XPathNeacGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

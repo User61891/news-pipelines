@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/articles/[\w-]+/\d{4}/[\w-]+/[\w-]+/$",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -128,17 +128,20 @@ def _normalize_date(value):
 class XPathIpcconferenceComSpider(scrapy.Spider):
     name = '129_ipcconference_com'
     site_id = 'ipcconference.com'
-    site_name = 'ipcconference.com'
+    site_name = '国际管道会议'
     site_type = 'robot'
     language = 'en'
     source_title = 'ipcconference.com'
     source_name = 'ipcconference.com'
     source_category = '机器人'
-    source_site = 'https://www.ipcconference.com'
-    allowed_domains = ['ipcconference.com']
-    entry_url = 'https://www.ipcconference.com'
-    section_urls = ['https://www.ipcconference.com']
-    start_urls = ['https://www.ipcconference.com']
+    source_site = 'https://www.ipceyyc.com/'
+    allowed_domains = ['ipceyyc.com']
+    entry_url = 'https://www.ipceyyc.com/'
+    section_urls = [
+        'https://www.ipcconference.com',
+        'https://www.ipceyyc.com/media/news/',
+    ]
+    start_urls = ['https://www.ipceyyc.com/media/news/']
     strict_news_only = True
     target_content_types = ("text/html",)
     news_url_keywords = ('news', 'press', 'media', 'insights', 'stories', 'updates', 'xw', 'zx', 'tzgg', 'zwgk', 'gzyw', 'gzdt', 'xwzx')
@@ -146,7 +149,7 @@ class XPathIpcconferenceComSpider(scrapy.Spider):
     exclude_url_patterns = (_BINARY_EXT.pattern,)
 
     custom_settings = {
-        "SSRF_ALLOWED_HOSTS": ['ipcconference.com', '*.ipcconference.com'],
+        "SSRF_ALLOWED_HOSTS": ['ipceyyc.com', '*.ipceyyc.com'],
         "LOG_LEVEL": "INFO",
         "ROBOTSTXT_OBEY": True,
         "CONCURRENT_REQUESTS": 8,
@@ -248,11 +251,14 @@ class XPathIpcconferenceComSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +282,24 @@ class XPathIpcconferenceComSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

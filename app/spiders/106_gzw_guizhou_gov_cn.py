@@ -137,7 +137,55 @@ class XPathGzwGuizhouGovCnSpider(scrapy.Spider):
     source_site = 'http://gzw.guizhou.gov.cn/'
     allowed_domains = ['guizhou.gov.cn']
     entry_url = 'http://gzw.guizhou.gov.cn/'
-    section_urls = ['http://gzw.guizhou.gov.cn/xwzx/gzdt/']
+    section_urls = [
+        'http://gzw.guizhou.gov.cn/xwzx/',
+        'http://gzw.guizhou.gov.cn/zwgk/',
+        'http://gzw.guizhou.gov.cn/gzcy/',
+        'http://gzw.guizhou.gov.cn/xwzx/tzgg/',
+        'http://gzw.guizhou.gov.cn/xwzx/sxll/',
+        'http://gzw.guizhou.gov.cn/xwzx/szyw/',
+        'http://gzw.guizhou.gov.cn/xwzx/gzdt/',
+        'http://gzw.guizhou.gov.cn/xwzx/qyzc/',
+        'http://gzw.guizhou.gov.cn/zwgk/xxgkml/zcwj/',
+        'http://gzw.guizhou.gov.cn/zwgk/xxgkml/zcjd/',
+        'http://gzw.guizhou.gov.cn/zwgk/xxgkml/ghjh/',
+        'http://gzw.guizhou.gov.cn/zwgk/xxgkml/rsxx/',
+        'http://gzw.guizhou.gov.cn/zwgk/xxgkml/zjxx/',
+        'http://gzw.guizhou.gov.cn/zwgk/xxgkml/gpxd/',
+        'http://gzw.guizhou.gov.cn/zwgk/xxgkzn/',
+        'http://gzw.guizhou.gov.cn/zwgk/xxgkml/',
+        'http://gzw.guizhou.gov.cn/zwgk/ysqgk/',
+        'http://gzw.guizhou.gov.cn/zwgk/xxgkxgzd/',
+        'http://gzw.guizhou.gov.cn/zwgk/xxgkyjx/',
+        'http://gzw.guizhou.gov.cn/zfxxgk/',
+        'http://gzw.guizhou.gov.cn/gzcy/zwxx/xxxz/',
+        'http://gzw.guizhou.gov.cn/gzcy/zwxx/wyxx/',
+        'http://gzw.guizhou.gov.cn/gzcy/zwxx/xjcx/',
+        'http://gzw.guizhou.gov.cn/gzcy/zxft/',
+        'http://gzw.guizhou.gov.cn/gzcy/zjdc/',
+        'https://gzw.guizhou.gov.cn/zwgk/xxgkml/zcwj/bmwj/',
+        'https://gzw.guizhou.gov.cn/zwgk/xxgkml/zcwj/hyzcfg/',
+        'https://gzw.guizhou.gov.cn/zwgk/xxgkml/zcwj/wjxgfzqk/',
+        'https://gzw.guizhou.gov.cn/zwgk/xxgkml/tjsj/',
+        'https://gzw.guizhou.gov.cn/zwgk/xxgkml/tpgj/',
+        'https://gzw.guizhou.gov.cn/zwgk/xxgkml/sthb/',
+        'https://gzw.guizhou.gov.cn/zwgk/xxgkml/jyta/',
+        'https://gzw.guizhou.gov.cn/zwgk/xxgkml/zdlyxx/',
+        'https://gzw.guizhou.gov.cn/zwgk/xxgkml/zdlyxx/gyqyxx/',
+        'https://gzw.guizhou.gov.cn/zwgk/xxgkml/zdlyxx/gzyy/',
+        'https://gzw.guizhou.gov.cn/zwgk/xxgkml/zdlyxx/gyccgll/index.html',
+        'https://gzw.guizhou.gov.cn/zwgk/xxgkml/qlqdhzrqd/',
+        'https://gzw.guizhou.gov.cn/zwgk/xxgknb/',
+        'https://gzw.guizhou.gov.cn/gzcy/rdhy/',
+        'https://gzw.guizhou.gov.cn/ztzl/dqzt/tzzx/',
+        'https://gzw.guizhou.gov.cn/ztzl/dqzt/fxzl/index.html',
+        'https://gzw.guizhou.gov.cn/ztzl/dqzt/gzsgyzcjdglyjhfwzx/zxfb/index.html',
+        'https://gzw.guizhou.gov.cn/ztzl/dqzt/gzsgyzcjdglyjhfwzx/gzcg/yjgz/',
+        'https://gzw.guizhou.gov.cn/ztzl/dqzt/gzsgyzcjdglyjhfwzx/gzcg/jjyxck/',
+        'https://gzw.guizhou.gov.cn/ztzl/dqzt/gzsgyzcjdglyjhfwzx/gzcg/wbds/',
+        'https://gzw.guizhou.gov.cn/syqt/wznb/',
+        'https://gzw.guizhou.gov.cn/ztzl/wqzt/gqdj/',
+    ]
     start_urls = ['http://gzw.guizhou.gov.cn/xwzx/gzdt/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +296,14 @@ class XPathGzwGuizhouGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +327,24 @@ class XPathGzwGuizhouGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

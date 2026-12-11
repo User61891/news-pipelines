@@ -137,7 +137,57 @@ class XPathMiitGovCnSpider(scrapy.Spider):
     source_site = 'https://www.miit.gov.cn/'
     allowed_domains = ['miit.gov.cn']
     entry_url = 'https://www.miit.gov.cn/'
-    section_urls = ['https://www.miit.gov.cn/', 'https://www.miit.gov.cn/xbymdz/sy/xbdh/xwfb/index.html']
+    section_urls = [
+        'https://www.miit.gov.cn/xwfb/szyw/index.html',
+        'https://www.miit.gov.cn/xwfb/gxdt/index.html',
+        'https://www.miit.gov.cn/xwfb/zxzc/index.html',
+        'https://www.miit.gov.cn/xwfb/xwfbh/index.html',
+        'https://www.miit.gov.cn/xwfb/bldhd/index.html',
+        'https://www.miit.gov.cn/xwfb/gxdt/sjdt/index.html',
+        'https://www.miit.gov.cn/xwfb/gxdt/dfdt/index.html',
+        'https://www.miit.gov.cn/xwfb/gxdt/bsdt/index.html',
+        'https://www.miit.gov.cn/xwfb/mtbd/index.html',
+        'https://www.miit.gov.cn/xwfb/spgx/index.html',
+        'https://www.miit.gov.cn/zwfw/ggfwpt/index.html',
+        'https://www.miit.gov.cn/datainfo/zysjk/xnyqcdlxdchsfwwdxx/index.html',
+        'https://www.miit.gov.cn/zwgk/zcwj/index.html',
+        'https://www.miit.gov.cn/zwgk/zcjd/index.html',
+        'https://www.miit.gov.cn/zwgk/wjgs/index.html',
+        'https://www.miit.gov.cn/gzcy/yjzj/index.html',
+        'https://www.miit.gov.cn/gxsj/index.html',
+        'https://www.miit.gov.cn/search/zcwjk.html?websiteid=110000000000000&pg=&p=&tpl=14&category=183&q=',
+        'https://www.miit.gov.cn/search/gzk.html?websiteid=110000000000000&pg=&p=&tpl=14&category=181&q=',
+        'https://www.miit.gov.cn/zc/wjxzfl/xzgfxwj/index.html',
+        'https://www.miit.gov.cn/gzcy/cydh/index.html',
+        'https://www.miit.gov.cn/xbymdz/sy/xbdh/xwfb/index.html',
+        'https://www.miit.gov.cn/xwfb/sjfzrfb/index.html',
+        'https://www.miit.gov.cn/xwfb/mtbd/wzbd/index.html',
+        'https://www.miit.gov.cn/xwfb/xwfbh/gxbxwfbh/index.html',
+        'https://www.miit.gov.cn/xwfb/xwfbh/gwyzclxcfh/index.html',
+        'https://www.miit.gov.cn/xwfb/xwfbh/bxwfbh/index.html',
+        'https://www.miit.gov.cn/xwfb/xwfbh/qtxwfbh/index.html',
+        'https://www.miit.gov.cn/zwgk/zcwj/wjfb/tz/index.html',
+        'https://www.miit.gov.cn/zwgk/zcwj/wjfb/gg/index.html',
+        'https://www.miit.gov.cn/zwgk/zcwj/wjfb/tg/index.html',
+        'https://www.miit.gov.cn/zwgk/zcwj/wjfb/yj/index.html',
+        'https://www.miit.gov.cn/zwgk/zcwj/flfg/index.html',
+        'https://www.miit.gov.cn/zc/gz/index.html',
+        'https://www.miit.gov.cn/zwgk/zfxxgkzl/fdzdgknr/ghxx/index.html',
+        'https://www.miit.gov.cn/zwgk/zfxxgkzl/fdzdgknr/cwxx/index.html',
+        'https://www.miit.gov.cn/zwgk/zfxxgkzl/fdzdgknr/jyta/qgrddbjyfwgk/index.html',
+        'https://www.miit.gov.cn/zwgk/zfxxgkzl/fdzdgknr/jyta/qgzxwytafwgk/index.html',
+        'https://www.miit.gov.cn/gxsj/tjfx/yclgy/index.html',
+        'https://www.miit.gov.cn/gxsj/tjfx/zbgy/index.html',
+        'https://www.miit.gov.cn/gxsj/tjfx/xfpgy/index.html',
+        'https://www.miit.gov.cn/gxsj/tjfx/txy/index.html',
+        'https://www.miit.gov.cn/gxsj/tjfx/dzxx/index.html',
+        'https://www.miit.gov.cn/gxsj/tjfx/rjy/index.html',
+        'https://www.miit.gov.cn/gxsj/tjfx/hlw/index.html',
+        'https://www.miit.gov.cn/gxsj/tjfx/zbgy/qc/index.html',
+        'https://www.miit.gov.cn/gxsj/tjfx/ndsj/2025n/index.html',
+        'https://www.miit.gov.cn/xwfb/mtbd/twbd/index.html',
+        'https://www.miit.gov.cn/',
+    ]
     start_urls = ['https://www.miit.gov.cn/', 'https://www.miit.gov.cn/xbymdz/sy/xbdh/xwfb/index.html']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +298,14 @@ class XPathMiitGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +329,24 @@ class XPathMiitGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

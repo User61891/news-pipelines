@@ -34,7 +34,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{4}/\d{2}/\d{2}/[a-z0-9-]+/$",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -177,7 +177,7 @@ def _int_header(response, name):
 class XPathWilliamsComSpider(scrapy.Spider):
     name = '036_williams_com'
     site_id = 'williams.com'
-    site_name = 'Williams Cos Inc'
+    site_name = '威廉姆斯'
     site_type = 'pipe'
     language = 'en'
     source_title = 'Williams Cos Inc'
@@ -186,7 +186,38 @@ class XPathWilliamsComSpider(scrapy.Spider):
     source_site = 'https://www.williams.com/'
     allowed_domains = ['williams.com']
     entry_url = 'https://www.williams.com/'
-    section_urls = ['https://www.williams.com/wp-json/wp/v2/posts']
+    section_urls = [
+        'https://www.williams.com/community/safety/public-awareness/',
+        'https://www.williams.com/in-kind-printing/',
+        'https://www.williams.com/newsroom/media-resources/',
+        'https://www.williams.com/video/',
+        'https://www.williams.com/wp-json/wp/v2/posts',
+        'https://www.williams.com/newsroom/latest/',
+        'https://www.williams.com/newsroom/category/energy-and-infrastructure/',
+        'https://www.williams.com/newsroom/category/working-at-williams/',
+        'https://www.williams.com/newsroom/category/community/',
+        'https://www.williams.com/newsroom/category/industry-2/',
+        'https://www.williams.com/newsroom/category/charitable-giving/',
+        'https://www.williams.com/newsroom/category/uncategorized/',
+        'https://www.williams.com/newsroom/category/leadership/',
+        'https://www.williams.com/newsroom/category/esg/',
+        'https://www.williams.com/newsroom/category/innovation/',
+        'https://www.williams.com/newsroom/category/employee-life/',
+        'https://www.williams.com/newsroom/category/environmental/',
+        'https://www.williams.com/newsroom/category/projects-and-operations/',
+        'https://www.williams.com/newsroom/category/safety/',
+        'https://www.williams.com/newsroom/category/careers/',
+        'https://www.williams.com/newsroom/category/corporate-responsibility/',
+        'https://www.williams.com/newsroom/category/early-career/',
+        'https://www.williams.com/newsroom/category/featured/',
+        'https://www.williams.com/newsroom/category/first-responders/',
+        'https://www.williams.com/newsroom/category/company-culture/',
+        'https://www.williams.com/newsroom/category/military/',
+        'https://www.williams.com/newsroom/category/stem/',
+        'https://www.williams.com/newsroom/category/corporate/',
+        'https://www.williams.com/newsroom/category/leidysouth/',
+        'https://www.williams.com/newsroom/',
+    ]
     start_urls = ['https://www.williams.com/wp-json/wp/v2/posts?per_page=50&page=1']
     strict_news_only = False
     target_content_types = ("application/json",)
@@ -330,11 +361,14 @@ class XPathWilliamsComSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -358,4 +392,24 @@ class XPathWilliamsComSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""

@@ -31,7 +31,7 @@ LIST_LINK_XPATH = ".//a/@href"
 DETAIL_TITLE_XPATH = ('//h1//text()',)
 DETAIL_CONTENT_XPATH = ()
 DETAIL_DATE_XPATH = ()
-DETAIL_PATTERNS = ()
+DETAIL_PATTERNS = (r"/\d{6}/t\d+_\d+\.html",)
 
 DEFAULT_CONTENT_XPATH = (
     "//article",
@@ -137,7 +137,57 @@ class XPathSasacTjGovCnSpider(scrapy.Spider):
     source_site = 'https://sasac.tj.gov.cn/'
     allowed_domains = ['tj.gov.cn']
     entry_url = 'https://sasac.tj.gov.cn/'
-    section_urls = ['https://sasac.tj.gov.cn/']
+    section_urls = [
+        'https://sasac.tj.gov.cn/SY1328/gabsycs/',
+        'https://sasac.tj.gov.cn/JGGK7326/LDZC3953/JJJCZ1287/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/BGSDWBGS5190/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/ZZC5953/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/XCC3753/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/TZC282/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/WLAQHXXHBGS4821/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/QYLDRYGLYC7194/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/GBRSC1099/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/YJS8631/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/ZCFGC8748/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/GHFZC6591/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/CWPJYJYYSCQCHZC5714/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/QYGGCZBYYZDC2354/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/QYGZC1204/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/KHFPC4743/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/ZHXDC5069/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/JDC6173/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/gyzcjrglc/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/jjhzc/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/XFGZC459/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/CWHQC4653/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/JGDWBGS1586/',
+        'https://sasac.tj.gov.cn/JGGK7326/JGSZ2542/LTXGBC1259/',
+        'https://sasac.tj.gov.cn/JGGK7326/ZSJG9908/GZWDWDX4235/',
+        'https://sasac.tj.gov.cn/XWFB8780/',
+        'https://sasac.tj.gov.cn/XWFB8780/SZYW8325/',
+        'https://sasac.tj.gov.cn/XWFB8780/LWDT8534/',
+        'https://sasac.tj.gov.cn/XWFB8780/TPXW6906/',
+        'https://sasac.tj.gov.cn/GZJG8342/',
+        'https://sasac.tj.gov.cn/GZJG8342/JGDT5617/',
+        'https://sasac.tj.gov.cn/GZJG8342/GZFM8996/JMGQLZH1277/',
+        'https://sasac.tj.gov.cn/',
+        'https://sasac.tj.gov.cn/SY1328/ttxw/',
+        'https://sasac.tj.gov.cn/SY1328/tzgg/',
+        'https://sasac.tj.gov.cn/ZWGK1142/zcwj/gjjwj/',
+        'https://sasac.tj.gov.cn/ZWGK1142/zcwj/sjwj/',
+        'https://sasac.tj.gov.cn/ZWGK1142/zcwj/wjwj/',
+        'https://sasac.tj.gov.cn/ZWGK1142/zcjd/',
+        'https://sasac.tj.gov.cn/ZWGK1142/jytabl/',
+        'https://sasac.tj.gov.cn/ZWGK1142/ZFXXGK/ZFXXGKNB/',
+        'https://sasac.tj.gov.cn/ZTZL6794/ZTZL5801/xyesd/',
+        'https://sasac.tj.gov.cn/ZTZL6794/ZTZL5801/SRXXGCXJPXSDZGTSSHZYSXZTY4421/',
+        'https://sasac.tj.gov.cn/ZTZL6794/ZTZL5801/fzzfjs/fzzfjsgz/',
+        'https://sasac.tj.gov.cn/ZTZL6794/ZTZL5801/CXCY9354/',
+        'https://sasac.tj.gov.cn/ZTZL6794/ZTZL5801/tjgqclphal/',
+        'https://sasac.tj.gov.cn/ZTZL6794/ZTZL5801/zlzhmzgttys/',
+        'https://sasac.tj.gov.cn/ZTZL6794/ZTZL5801/tjgqclphal/gzjz/',
+        'https://sasac.tj.gov.cn/ZTZL6794/ZTZL5801/fzzfjs/fzzfjs/',
+    ]
     start_urls = ['https://sasac.tj.gov.cn/']
     strict_news_only = True
     target_content_types = ("text/html",)
@@ -248,11 +298,14 @@ class XPathSasacTjGovCnSpider(scrapy.Spider):
         return bool(_URL_DATE.search(url) or re.search(r"(?:content|art)_?\d+", path, re.I))
 
     def _extract_content_node(self, response):
-        xpaths = [x for x in DETAIL_CONTENT_XPATH if x]
-        xpaths.extend(DEFAULT_CONTENT_XPATH)
+        # 优先用 DETAIL_CONTENT_XPATH（站点特定、精确命中即返回），避免更宽的兜底 div 卷进标题/日期/评论噪声
+        for xpath in [x for x in DETAIL_CONTENT_XPATH if x]:
+            nodes = response.xpath(xpath)
+            if nodes:
+                return max(nodes, key=lambda n: len(_node_text(n)))
         best_node = None
         best_len = -1
-        for xpath in xpaths:
+        for xpath in DEFAULT_CONTENT_XPATH:
             for node in response.xpath(xpath):
                 text = _node_text(node)
                 if text and len(text) > best_len:
@@ -276,4 +329,24 @@ class XPathSasacTjGovCnSpider(scrapy.Spider):
             normalized = _normalize_date(match.group(1))
             if normalized:
                 return normalized
+        # URL 日期兜底：/n1/2026/1211/cxxx.html 或 /2026/12/11/xxx.html 等
+        m = re.search(r"/(20\d{2})/(\d{2})(\d{2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        m = re.search(r"/(20\d{2})[-/](\d{1,2})[-/](\d{1,2})/", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
+        # t20261123 / 20261123 形式（年+月+日 8 位）
+        m = re.search(r"(?:t|/)(20\d{2})(\d{2})(\d{2})[_/]", response.url)
+        if m:
+            try:
+                return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).strftime("%Y-%m-%d %H:%M:%S")
+            except ValueError:
+                pass
         return ""
